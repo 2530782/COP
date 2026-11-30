@@ -19,6 +19,7 @@ import com.poligono.cop.composeApp.pantallas.PanelPersonalScreen
 import com.poligono.cop.composeApp.pantallas.PanelProfesionalScreen
 import com.poligono.cop.composeApp.pantallas.PanelUsuarioScreen
 import com.poligono.cop.composeApp.pantallas.PoligonosScreen
+import com.poligono.cop.composeApp.pantallas.MiCuentaScreen
 import com.poligono.cop.composeApp.pantallas.RecuperarScreen
 import com.poligono.cop.composeApp.pantallas.RegistroScreen
 import com.poligono.cop.composeApp.pantallas.ReportesScreen
@@ -26,6 +27,7 @@ import com.poligono.cop.composeApp.pantallas.ReprogramarScreen
 import com.poligono.cop.domain.biometria.AccesoBiometrico
 import com.poligono.cop.plataforma.ManejarAtras
 import com.poligono.cop.plataforma.PedirPermisoNotificaciones
+import com.poligono.cop.ui.MiCuentaViewModel
 import com.poligono.cop.ui.NavegacionViewModel
 
 /**
@@ -132,6 +134,13 @@ fun AppNavegacion(
             is Pantalla.Exportar -> ExportarScreen(onRegresar = regresar)
 
             is Pantalla.Reportes -> ReportesScreen(pantalla, onRegresar = regresar)
+
+            is Pantalla.MiCuenta -> MiCuentaScreen(
+                usuario = pantalla.usuario,
+                acceso = acceso,
+                onRegresar = regresar,
+                vm = viewModel(key = "mi-cuenta-${pantalla.visita}") { MiCuentaViewModel() }
+            )
         }
     }
 }

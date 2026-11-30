@@ -70,6 +70,33 @@ y, si se creó una base PostgreSQL, `DATABASE_URL` = su *Internal Database URL*.
    al reiniciar se aplica la nueva. Las de los especialistas las cambia el administrador desde la app.
 4. Si una variable no existe, esa cuenta conserva la contraseña que ya tenía en la base.
 
+## 3.2 Correo para recuperar contraseñas (Brevo)
+
+Render **bloquea el correo normal (SMTP, puertos 25/465/587) en el plan gratis**, por eso el backend
+envía los códigos con la API de **Brevo** por HTTPS (`services/Correo.kt`). Plan gratis: 300 correos al día.
+
+1. Crear una cuenta en <https://www.brevo.com> (con el correo del Centro o uno del equipo).
+2. **Senders, Domains & Dedicated IPs → Senders → Add a sender**: poner el correo que enviará los códigos
+   y confirmarlo con el enlace que llega a ese correo.
+3. **SMTP & API → API Keys → Generate a new API key**. Copiarla (solo se muestra una vez).
+4. Si Brevo tiene activado **Security → Authorised IPs**, desactivarlo (Render cambia de IP).
+5. En Render, servicio `cop-backend` → **Environment**, agregar:
+
+   | Key | Value |
+   |---|---|
+   | `BREVO_API_KEY` | la clave del paso 3 |
+   | `CORREO_REMITENTE` | el correo verificado en el paso 2 |
+
+6. Cada persona registra su correo en la app: **Mi cuenta y contraseña → Correo para recuperar tu contraseña**.
+
+Cómo funciona la recuperación:
+- Cuenta con correo registrado → el código de 6 dígitos llega a su correo (vence en 15 minutos;
+  5 códigos equivocados lo anulan).
+- Especialista, personal o administrador sin correo → no se muestra ningún código; el administrador
+  le pone una contraseña nueva (o, para `admin`, se cambia `CONTRASENA_ADMINISTRADOR`).
+- Paciente sin correo → mientras `MODO_DEMO` no sea `false`, el código se muestra en pantalla.
+- Cualquier persona con sesión puede cambiar su contraseña en **Mi cuenta y contraseña**.
+
 ## 4. Conectar la app
 
 En `COP-Frontend/shared/src/androidMain/kotlin/com/poligono/cop/data/remote/UrlServidor.android.kt`:

@@ -1,5 +1,7 @@
 package com.poligono.cop.data.repository
 
+import com.poligono.cop.data.dto.ActualizarCorreoRequest
+import com.poligono.cop.data.dto.CambiarContrasenaRequest
 import com.poligono.cop.data.dto.CambioEstadoRequest
 import com.poligono.cop.data.dto.CitaDto
 import com.poligono.cop.data.dto.CitaManualRequest
@@ -23,6 +25,7 @@ import com.poligono.cop.data.dto.ReprogramarRequest
 import com.poligono.cop.data.dto.RespuestaError
 import com.poligono.cop.data.dto.RespuestaOk
 import com.poligono.cop.data.dto.RestablecerRequest
+import com.poligono.cop.data.dto.UsuarioDto
 import com.poligono.cop.data.dto.ServicioDto
 import com.poligono.cop.data.local.AlmacenLocal
 import com.poligono.cop.data.local.PoligonosRespaldo
@@ -98,6 +101,32 @@ class CopRepositoryImpl(private val api: CopApi) : CopRepository {
     override suspend fun restablecerContrasena(username: String, codigo: String, nueva: String): Result<String> =
         peticionSegura {
             val cuerpo: RespuestaOk = leer { api.restablecer(RestablecerRequest(username.trim(), codigo, nueva)) }
+            cuerpo.mensaje
+        }
+
+    // ---------- Mi cuenta ----------
+
+    override suspend fun obtenerMiCuenta(): Result<Usuario> =
+        peticionSegura {
+            val dto: UsuarioDto = leer { api.miCuenta() }
+            dto.aDominio()
+        }
+
+    override suspend fun actualizarCorreo(correo: String): Result<Usuario> =
+        peticionSegura {
+            val dto: UsuarioDto = leer { api.actualizarCorreo(ActualizarCorreoRequest(correo.trim())) }
+
+            // La sesión guardada en el teléfono también se actualiza con el correo nuevo
+            AlmacenLocal.leerSesion()?.let { sesion ->
+                AlmacenLocal.guardarSesion(sesion.copy(usuario = dto))
+            }
+
+            dto.aDominio()
+        }
+
+    override suspend fun cambiarContrasena(actual: String, nueva: String): Result<String> =
+        peticionSegura {
+            val cuerpo: RespuestaOk = leer { api.cambiarContrasena(CambiarContrasenaRequest(actual, nueva)) }
             cuerpo.mensaje
         }
 

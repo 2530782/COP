@@ -202,7 +202,8 @@ Los **pacientes** (rol USUARIO) se registran desde la app; ya no hay pacientes n
 **Contraseñas**
 - En la PC se usan las de `usuarios.json`: `Admin2026!`, `Personal2026!` y `Especialista2026!`.
 - En el servidor se usan las variables de entorno `CONTRASENA_ADMINISTRADOR`, `CONTRASENA_PERSONAL` y `CONTRASENA_PROFESIONALES` (no se guardan en GitHub). Cada valor se aplica **una sola vez**; si cambias la variable y reinicias, se aplica la nueva (así se restablece la del administrador).
-- La recuperación con código **no** muestra el código para cuentas del Centro: el administrador cambia la contraseña de los especialistas desde la app.
+- Cada persona con sesión cambia su contraseña y registra su correo en **Mi cuenta y contraseña** (`PUT /cuenta/contrasena`, `PUT /cuenta/correo`).
+- Recuperación: si la cuenta tiene correo, el código llega por correo (Brevo, variables `BREVO_API_KEY` y `CORREO_REMITENTE`; ver `DESPLIEGUE-RENDER.md` 3.2). A las cuentas del Centro **nunca** se les muestra el código en pantalla; sin correo, el administrador les cambia la contraseña desde la app.
 
 **Al arrancar** (`Esquema.cargarDatosIniciales`):
 1. Si la base está vacía, copia los JSON.

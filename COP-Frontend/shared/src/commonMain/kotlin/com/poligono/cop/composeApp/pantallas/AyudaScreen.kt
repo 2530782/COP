@@ -46,19 +46,19 @@ fun AyudaScreen(
         Text(poligono.direccion)
 
         Button(onClick = { llamarTelefono(configuracion.telefonoCentro) }, modifier = Modifier.fillMaxWidth()) {
-            Text("☎️ Llamar: ${configuracion.telefonoCentro}")
+            Text("Llamar: ${configuracion.telefonoCentro}")
         }
         OutlinedButton(
             onClick = { abrirWhatsapp(configuracion.whatsappCentro, "Hola, tengo una duda sobre mi cita en COP.") },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("💬 WhatsApp")
+            Text("WhatsApp")
         }
         OutlinedButton(
             onClick = { abrirComoLlegar(poligono.latitud, poligono.longitud, poligono.nombre) },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text("📍 Cómo llegar")
+            Text("Cómo llegar")
         }
 
         TituloSeccion("Preguntas frecuentes")

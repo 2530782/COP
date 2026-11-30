@@ -12,6 +12,7 @@ import com.poligono.cop.models.RestablecerRequest
 import com.poligono.cop.models.Roles
 import com.poligono.cop.seguridad.Tokens
 import com.poligono.cop.services.AuthService
+import com.poligono.cop.services.Correo
 import com.poligono.cop.services.ResultadoLogin
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.request.receive
@@ -92,22 +93,31 @@ fun Route.rutasAuth(auth: AuthService) {
 
     post("/recuperar") {
         val peticion = call.receive<RecuperarRequest>()
+        val cuenta = UsuarioRepositorio.buscar(peticion.username)
         val codigo = auth.generarCodigo(peticion.username)
 
-        // Las cuentas del Centro (administrador, personal y especialistas) NUNCA reciben el código
-        // en la respuesta: así nadie puede cambiarles la contraseña solo con saber su usuario.
-        // El administrador cambia la de los especialistas desde la app, y la suya en Render.
-        val cuenta = UsuarioRepositorio.buscar(peticion.username)
+        // 1) Si la cuenta tiene correo y el servidor tiene servicio de correo, el código se envía ahí
+        val enviadoPorCorreo = cuenta != null &&
+            codigo != null &&
+            cuenta.correo.isNotBlank() &&
+            Correo.configurado &&
+            Correo.enviarCodigo(cuenta.correo, cuenta.nombre, codigo)
+
+        // 2) Las cuentas del Centro (administrador, personal y especialistas) NUNCA reciben el código
+        //    en la respuesta: así nadie puede cambiarles la contraseña solo con saber su usuario.
         val esCuentaDelCentro = cuenta != null && cuenta.rol != Roles.USUARIO
+
+        // 3) Pacientes sin correo: mientras el Centro no tenga correo, en modo demo el código va en la respuesta
+        val mostrarEnPantalla = Configuracion.modoDemo && !esCuentaDelCentro && !enviadoPorCorreo
 
         // No se revela si el usuario existe o no
         call.respond(
             RecuperarResponse(
                 exito = true,
-                mensaje = "Si la cuenta existe, se generó un código de 6 dígitos válido por 15 minutos. " +
-                    "Si trabajas en el Centro, pide al administrador que cambie tu contraseña.",
-                // Mientras no haya servicio de correo, en modo demo el código se regresa aquí (solo a pacientes)
-                codigoDemo = if (Configuracion.modoDemo && !esCuentaDelCentro) codigo else null
+                mensaje = "Si la cuenta existe y tiene un correo registrado, te enviamos un código de 6 dígitos " +
+                    "que vence en 15 minutos. Revisa también la carpeta de spam. " +
+                    "Si no te llega, pide al administrador del Centro que cambie tu contraseña.",
+                codigoDemo = if (mostrarEnPantalla) codigo else null
             )
         )
     }

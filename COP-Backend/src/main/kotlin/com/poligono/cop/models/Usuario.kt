@@ -71,6 +71,19 @@ data class ProfesionalRequest(
     val activo: Boolean = true
 )
 
+/** PUT /cuenta/contrasena: la persona con sesión cambia su propia contraseña. */
+@Serializable
+data class CambiarContrasenaRequest(
+    val actual: String,
+    val nueva: String
+)
+
+/** PUT /cuenta/correo: la persona con sesión registra o cambia su correo (para recuperar la contraseña). */
+@Serializable
+data class ActualizarCorreoRequest(
+    val correo: String
+)
+
 /** POST /recuperar: pide un código para cambiar la contraseña (COP-RN-02). */
 @Serializable
 data class RecuperarRequest(

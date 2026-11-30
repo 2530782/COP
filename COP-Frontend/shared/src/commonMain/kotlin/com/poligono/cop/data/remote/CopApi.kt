@@ -1,5 +1,7 @@
 package com.poligono.cop.data.remote
 
+import com.poligono.cop.data.dto.ActualizarCorreoRequest
+import com.poligono.cop.data.dto.CambiarContrasenaRequest
 import com.poligono.cop.data.dto.CambioEstadoRequest
 import com.poligono.cop.data.dto.CitaManualRequest
 import com.poligono.cop.data.dto.CitaRequest
@@ -64,6 +66,23 @@ class CopApi(
 
     suspend fun restablecer(request: RestablecerRequest): HttpResponse =
         client.post("$baseUrl/restablecer") { json(request) }
+
+    // ---------- Mi cuenta (con token) ----------
+
+    suspend fun miCuenta(): HttpResponse =
+        client.get("$baseUrl/cuenta") { conToken() }
+
+    suspend fun actualizarCorreo(request: ActualizarCorreoRequest): HttpResponse =
+        client.put("$baseUrl/cuenta/correo") {
+            conToken()
+            json(request)
+        }
+
+    suspend fun cambiarContrasena(request: CambiarContrasenaRequest): HttpResponse =
+        client.put("$baseUrl/cuenta/contrasena") {
+            conToken()
+            json(request)
+        }
 
     suspend fun configuracion(): HttpResponse =
         client.get("$baseUrl/configuracion")

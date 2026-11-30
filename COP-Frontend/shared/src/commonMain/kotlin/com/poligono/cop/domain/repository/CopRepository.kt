@@ -34,6 +34,11 @@ interface CopRepository {
     suspend fun recuperarContrasena(username: String): Result<String>
     suspend fun restablecerContrasena(username: String, codigo: String, nueva: String): Result<String>
 
+    // Mi cuenta (cualquier rol con sesión)
+    suspend fun obtenerMiCuenta(): Result<Usuario>
+    suspend fun actualizarCorreo(correo: String): Result<Usuario>
+    suspend fun cambiarContrasena(actual: String, nueva: String): Result<String>
+
     /** Usuario de la sesión guardada en el teléfono (para no pedir la contraseña cada vez). */
     fun sesionGuardada(): Usuario?
     fun cerrarSesion()

@@ -393,10 +393,10 @@ fun ExportarScreen(onRegresar: () -> Unit) {
         error?.let { Aviso(it, esError = true) }
 
         Button(onClick = { descargar("pdf") }, modifier = Modifier.fillMaxWidth()) {
-            Text("📄 Descargar PDF")
+            Text("Descargar PDF")
         }
         OutlinedButton(onClick = { descargar("csv") }, modifier = Modifier.fillMaxWidth()) {
-            Text("📊 Descargar Excel (CSV)")
+            Text("Descargar Excel (CSV)")
         }
     }
 }

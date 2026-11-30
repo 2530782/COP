@@ -138,7 +138,7 @@ private fun EstadoDelGps(gps: EstadoGps) {
         !gps.permisoConcedido -> {
             Aviso("Activa tu ubicación para saber qué polígono te queda más cerca.")
             Button(onClick = gps.solicitarPermiso, modifier = Modifier.fillMaxWidth()) {
-                Text("📍 Permitir ubicación")
+                Text("Permitir ubicación")
             }
         }
 
@@ -155,7 +155,7 @@ private fun EstadoDelGps(gps: EstadoGps) {
 
         else -> {
             Text(
-                text = "📡 Ubicación encontrada (precisión ±${ubicacion.precisionMetros.toInt()} m)",
+                text = "Ubicación encontrada (precisión ±${ubicacion.precisionMetros.toInt()} m)",
                 color = MaterialTheme.colorScheme.primary
             )
         }
@@ -184,16 +184,16 @@ private fun TarjetaPoligono(
 
             if (metros != null) {
                 Text(
-                    text = "🚶 A ${Distancias.texto(metros)} de ti",
+                    text = "A ${Distancias.texto(metros)} de ti",
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.SemiBold
                 )
             }
 
-            Text("📍 ${poligono.direccion}")
-            Text("🕘 ${poligono.horario}")
-            Text("☎️ ${poligono.telefono}")
-            Text("🧩 ${poligono.servicios}")
+            Text("Dirección: ${poligono.direccion}")
+            Text("Horario: ${poligono.horario}")
+            Text("Teléfono: ${poligono.telefono}")
+            Text("Servicios: ${poligono.servicios}")
 
             if (poligono.ubicacionAproximada) {
                 Text(

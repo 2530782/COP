@@ -110,3 +110,11 @@ kotlin {
 dependencies {
     androidRuntimeClasspath(libs.compose.uiTooling)
 }
+
+// Recursos compartidos (tipografía Montserrat en composeResources/font).
+// La clase Res se genera en este paquete: com.poligono.cop.recursos.Res
+compose.resources {
+    publicResClass = false
+    packageOfResClass = "com.poligono.cop.recursos"
+    generateResClass = always
+}

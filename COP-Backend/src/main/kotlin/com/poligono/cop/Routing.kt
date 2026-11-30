@@ -4,6 +4,7 @@ import com.poligono.cop.rutas.rutasAuth
 import com.poligono.cop.rutas.rutasCatalogo
 import com.poligono.cop.rutas.rutasCatalogoAdmin
 import com.poligono.cop.rutas.rutasCitas
+import com.poligono.cop.rutas.rutasCuenta
 import com.poligono.cop.rutas.rutasExportar
 import com.poligono.cop.rutas.rutasPublicas
 import com.poligono.cop.services.AuthService
@@ -39,6 +40,7 @@ import io.ktor.server.routing.routing
  *   GET  /disponibilidad, /disponibilidad/fechas
  *   GET  /notificaciones        PUT /notificaciones/{id}/leida   PUT /notificaciones/leidas
  *   Administración: /servicios, /profesionales, /horarios, /poligonos, /reportes
+ *   Mi cuenta: GET /cuenta   PUT /cuenta/correo   PUT /cuenta/contrasena
  */
 fun Application.configureRouting(auth: AuthService) {
     routing {
@@ -60,6 +62,7 @@ fun Application.configureRouting(auth: AuthService) {
         authenticate(SESION) {
             rutasCitas()
             rutasCatalogoAdmin()
+            rutasCuenta(auth)
         }
 
         // Página web de COP (Kotlin/Wasm) copiada en src/main/resources/web
@@ -77,4 +80,4 @@ fun Application.configureRouting(auth: AuthService) {
             }
         }
     }
-}
+}

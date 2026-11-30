@@ -53,6 +53,13 @@ object Configuracion {
         else -> null
     }
 
+    // Correo para los códigos de recuperación (Brevo, por HTTPS).
+    // Render bloquea el correo normal (SMTP) en el plan gratis, por eso se usa la API de Brevo.
+    // BREVO_API_KEY: la clave de la API de Brevo.  CORREO_REMITENTE: el correo verificado en Brevo.
+    val brevoApiKey: String? = variable("BREVO_API_KEY")
+    val correoRemitente: String? = variable("CORREO_REMITENTE")
+    val nombreRemitente: String = variable("NOMBRE_REMITENTE") ?: "Centro de Desarrollo Comunitario Polígono Guadalupe"
+
     private fun variable(nombre: String): String? = System.getenv(nombre)?.takeIf { it.isNotBlank() }
 
     // Contacto que la app muestra en Ayuda (COP-RS-07)

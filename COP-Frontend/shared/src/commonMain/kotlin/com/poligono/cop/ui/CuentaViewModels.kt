@@ -120,3 +120,119 @@ class RecuperarViewModel(
         }
     }
 }
+
+/** "Mi cuenta": correo para recuperar la contraseña y cambio de contraseña (cualquier rol). */
+data class MiCuentaUiState(
+    val usuario: Usuario? = null,
+    val correo: String = "",
+    val actual: String = "",
+    val nueva: String = "",
+    val confirmar: String = "",
+    val cargando: Boolean = false,
+    val guardandoCorreo: Boolean = false,
+    val cambiandoContrasena: Boolean = false,
+    val infoCorreo: String? = null,
+    val errorCorreo: String? = null,
+    val infoContrasena: String? = null,
+    val errorContrasena: String? = null,
+    /** Se llena cuando la contraseña se cambió (para actualizar la huella guardada). */
+    val contrasenaNueva: String? = null
+)
+
+class MiCuentaViewModel(
+    private val repository: CopRepository = Dependencias.repository
+) : ViewModel() {
+
+    private val _estado = MutableStateFlow(MiCuentaUiState())
+    val estado: StateFlow<MiCuentaUiState> = _estado.asStateFlow()
+
+    init {
+        cargar()
+    }
+
+    fun cargar() {
+        viewModelScope.launch {
+            _estado.update { it.copy(cargando = true) }
+
+            repository.obtenerMiCuenta()
+                .onSuccess { usuario ->
+                    _estado.update { it.copy(cargando = false, usuario = usuario, correo = usuario.correo) }
+                }
+                .onFailure { error ->
+                    _estado.update { it.copy(cargando = false, errorCorreo = error.message) }
+                }
+        }
+    }
+
+    fun onCorreoChange(v: String) = _estado.update { it.copy(correo = v.trim(), errorCorreo = null, infoCorreo = null) }
+    fun onActualChange(v: String) = _estado.update { it.copy(actual = v, errorContrasena = null, infoContrasena = null) }
+    fun onNuevaChange(v: String) = _estado.update { it.copy(nueva = v, errorContrasena = null, infoContrasena = null) }
+    fun onConfirmarChange(v: String) = _estado.update { it.copy(confirmar = v, errorContrasena = null, infoContrasena = null) }
+
+    fun guardarCorreo() {
+        val e = _estado.value
+        val error = Validar.correoOpcional(e.correo)
+
+        if (error != null) {
+            _estado.update { it.copy(errorCorreo = error) }
+            return
+        }
+
+        viewModelScope.launch {
+            _estado.update { it.copy(guardandoCorreo = true, errorCorreo = null, infoCorreo = null) }
+
+            repository.actualizarCorreo(e.correo)
+                .onSuccess { usuario ->
+                    val texto = if (usuario.correo.isBlank()) {
+                        "Quitaste tu correo. Ya no podrás recuperar tu contraseña por correo."
+                    } else {
+                        "Correo guardado. Si olvidas tu contraseña, el código te llegará a ${usuario.correo}."
+                    }
+                    _estado.update { it.copy(guardandoCorreo = false, usuario = usuario, correo = usuario.correo, infoCorreo = texto) }
+                }
+                .onFailure { error2 ->
+                    _estado.update { it.copy(guardandoCorreo = false, errorCorreo = error2.message) }
+                }
+        }
+    }
+
+    fun cambiarContrasena() {
+        val e = _estado.value
+
+        val error = when {
+            e.actual.isBlank() -> "Escribe tu contraseña actual."
+            e.nueva != e.confirmar -> "La contraseña nueva y su confirmación no coinciden."
+            e.nueva == e.actual -> "La contraseña nueva debe ser distinta de la actual."
+            else -> Validar.contrasena(e.nueva)
+        }
+
+        if (error != null) {
+            _estado.update { it.copy(errorContrasena = error) }
+            return
+        }
+
+        viewModelScope.launch {
+            _estado.update { it.copy(cambiandoContrasena = true, errorContrasena = null, infoContrasena = null) }
+
+            repository.cambiarContrasena(e.actual, e.nueva)
+                .onSuccess { texto ->
+                    _estado.update {
+                        it.copy(
+                            cambiandoContrasena = false,
+                            actual = "",
+                            nueva = "",
+                            confirmar = "",
+                            infoContrasena = texto,
+                            contrasenaNueva = e.nueva
+                        )
+                    }
+                }
+                .onFailure { error2 ->
+                    _estado.update { it.copy(cambiandoContrasena = false, errorContrasena = error2.message) }
+                }
+        }
+    }
+
+    /** La pantalla ya actualizó la huella guardada con la contraseña nueva. */
+    fun huellaActualizada() = _estado.update { it.copy(contrasenaNueva = null) }
+}

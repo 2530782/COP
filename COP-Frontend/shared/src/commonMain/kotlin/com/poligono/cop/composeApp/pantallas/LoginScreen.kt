@@ -1,26 +1,33 @@
 package com.poligono.cop.composeApp.pantallas
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -29,14 +36,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
@@ -44,8 +56,14 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.poligono.cop.composeApp.componentes.Aviso
+import com.poligono.cop.composeApp.componentes.Iconos
+import com.poligono.cop.composeApp.componentes.coloresCampo
+import com.poligono.cop.composeApp.tema.Dorado
+import com.poligono.cop.composeApp.tema.DoradoOscuro
+import com.poligono.cop.composeApp.tema.DoradoSobreGuinda
 import com.poligono.cop.domain.biometria.AccesoBiometrico
 import com.poligono.cop.domain.model.Usuario
 import com.poligono.cop.ui.LoginViewModel
@@ -85,243 +103,368 @@ fun LoginScreen(
         }
     }
 
-    Scaffold(containerColor = MaterialTheme.colorScheme.background) { espacioInterno ->
-        Box(
+    // Sin márgenes automáticos: la franja guinda llega hasta arriba (detrás de la barra de estado)
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0)
+    ) { espacioInterno ->
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(espacioInterno)
-                .verticalScroll(rememberScrollState()),   // por si el teclado tapa los campos
-            contentAlignment = Alignment.TopCenter
+                .verticalScroll(rememberScrollState())   // por si el teclado tapa los campos
         ) {
-            Column(
+            // ---------- Franja guinda con el nombre de la app ----------
+            Box(
                 modifier = Modifier
-                    .widthIn(max = 480.dp)        // en tablets no se estira de más (COP-RI-05)
-                    .padding(horizontal = 24.dp, vertical = 32.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.primary)
+                    .greca()
+                    .statusBarsPadding()
+                    .padding(start = 28.dp, end = 28.dp, top = 36.dp, bottom = 60.dp),
+                contentAlignment = Alignment.TopCenter
             ) {
-                // ---------- Logo y nombre ----------
-                Box(
+                Column(
                     modifier = Modifier
-                        .size(88.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primary),
-                    contentAlignment = Alignment.Center
+                        .widthIn(max = 480.dp)        // en tablets no se estira de más (COP-RI-05)
+                        .fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     Text(
-                        text = "COP",
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold
+                        text = "PRESIDENCIA MUNICIPAL DE TULANCINGO DE BRAVO",
+                        color = DoradoSobreGuinda,
+                        style = MaterialTheme.typography.labelSmall,
+                        letterSpacing = 1.6.sp
                     )
-                }
-                Spacer(Modifier.height(16.dp))
-                Text(
-                    text = "Citas Oficiales Polígono",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
 
-                Text(
-                    text = "Centro de Desarrollo Comunitario Polígono Guadalupe",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = "Centro de Desarrollo Comunitario Polígono Guadalupe",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(Modifier.height(28.dp))
-
-                // Ej. "Tu sesión se cerró por inactividad" (COP-RNN-08)
-                if (mensajeInicial != null) {
-                    Aviso(mensajeInicial)
-                    Spacer(Modifier.height(12.dp))
-                }
-
-                // ---------- Versión de la app y plataforma donde corre ----------
-                Spacer(Modifier.height(12.dp))
-                Text(
-                    text = "Versión 1.3 · Ejecutando en: ${nombreDispositivo()}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier
-                        .clip(MaterialTheme.shapes.small)
-                        .background(MaterialTheme.colorScheme.primaryContainer)
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                )
-
-                // ---------- Formulario ----------
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-                ) {
-                    Column(modifier = Modifier.padding(20.dp)) {
+                    // Monograma: "COP" dentro de un marco dorado
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color.White.copy(alpha = 0.06f))
+                            .drawBehind {
+                                drawRoundRect(
+                                    color = Dorado,
+                                    style = Stroke(width = 2.dp.toPx()),
+                                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(16.dp.toPx())
+                                )
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(
-                            text = "Iniciar sesión",
+                            text = "COP",
+                            color = Color.White,
                             style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.SemiBold
+                            fontWeight = FontWeight.ExtraBold
                         )
-                        Spacer(Modifier.height(16.dp))
+                    }
 
-                        OutlinedTextField(
-                            value = estado.username,
-                            onValueChange = viewModel::onUsernameChange,
-                            label = { Text("Usuario") },
-                            singleLine = true,
-                            enabled = !estado.cargando,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Text,
-                                imeAction = ImeAction.Next
-                            ),
-                            modifier = Modifier.fillMaxWidth()
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            text = "Citas Oficiales\nPolígono",
+                            color = Color.White,
+                            style = MaterialTheme.typography.headlineMedium
                         )
+                        Text(
+                            text = "Centro de Desarrollo Comunitario\nPolígono Guadalupe",
+                            color = Color(0xFFF3E6D3),
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            }
 
+            // ---------- Hoja blanca con el formulario ----------
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .offset(y = (-28).dp)
+                    .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                    .background(MaterialTheme.colorScheme.surface)
+                    .padding(horizontal = 28.dp, vertical = 28.dp),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = 480.dp)
+                        .fillMaxWidth()
+                ) {
+                    // Detalle dorado y título
+                    Box(
+                        modifier = Modifier
+                            .width(40.dp)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(Dorado)
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = "Inicia sesión",
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.height(18.dp))
+
+                    // Ej. "Tu sesión se cerró por inactividad" (COP-RNN-08)
+                    if (mensajeInicial != null) {
+                        Aviso(mensajeInicial)
                         Spacer(Modifier.height(12.dp))
+                    }
 
-                        OutlinedTextField(
-                            value = estado.password,
-                            onValueChange = viewModel::onPasswordChange,
-                            label = { Text("Contraseña") },
-                            singleLine = true,
-                            enabled = !estado.cargando,
-                            visualTransformation = if (verPassword) {
-                                VisualTransformation.None
-                            } else {
-                                PasswordVisualTransformation()   // muestra ••••
-                            },
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Password,
-                                imeAction = ImeAction.Done
-                            ),
-                            keyboardActions = KeyboardActions(onDone = { viewModel.entrar() }),
-                            trailingIcon = {
-                                TextButton(onClick = { verPassword = !verPassword }) {
-                                    Text(if (verPassword) "Ocultar" else "Ver")
-                                }
-                            },
+                    OutlinedTextField(
+                        value = estado.username,
+                        onValueChange = viewModel::onUsernameChange,
+                        label = { Text("Usuario o correo") },
+                        singleLine = true,
+                        enabled = !estado.cargando,
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Text,
+                            imeAction = ImeAction.Next
+                        ),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = coloresCampo(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(Modifier.height(12.dp))
+
+                    OutlinedTextField(
+                        value = estado.password,
+                        onValueChange = viewModel::onPasswordChange,
+                        label = { Text("Contraseña") },
+                        singleLine = true,
+                        enabled = !estado.cargando,
+                        visualTransformation = if (verPassword) {
+                            VisualTransformation.None
+                        } else {
+                            PasswordVisualTransformation()   // muestra ••••
+                        },
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Password,
+                            imeAction = ImeAction.Done
+                        ),
+                        keyboardActions = KeyboardActions(onDone = { viewModel.entrar() }),
+                        trailingIcon = {
+                            TextButton(onClick = { verPassword = !verPassword }) {
+                                Text(
+                                    text = if (verPassword) "Ocultar" else "Ver",
+                                    color = DoradoOscuro
+                                )
+                            }
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        colors = coloresCampo(),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    // Recuperar contraseña, junto al campo de la contraseña
+                    TextButton(
+                        onClick = onRecuperar,
+                        modifier = Modifier.align(Alignment.End)
+                    ) {
+                        Text(
+                            text = "¿Olvidaste tu contraseña?",
+                            color = DoradoOscuro
+                        )
+                    }
+
+                    // Mensaje de error (validación, contraseña incorrecta, cuenta bloqueada, sin conexión)
+                    estado.error?.let { mensaje ->
+                        Text(
+                            text = mensaje,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.errorContainer)
+                                .padding(12.dp)
+                        )
+                        Spacer(Modifier.height(12.dp))
+                    }
+
+                    Button(
+                        onClick = { viewModel.entrar() },
+                        enabled = !estado.cargando,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                    ) {
+                        if (estado.cargando) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Text("Entrar", style = MaterialTheme.typography.titleMedium)
+                        }
+                    }
+
+                    // ---------- Huella dactilar ----------
+                    // Se vuelve a revisar al tocar "Revisar de nuevo" (por si la persona
+                    // acaba de registrar su huella en los ajustes del teléfono).
+                    var revision by remember { mutableStateOf(0) }
+                    val huellaDisponible = remember(revision) { acceso.disponible() }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    if (!huellaDisponible) {
+                        // El teléfono no tiene huella registrada (o no tiene sensor):
+                        // se explica en lugar de ocultar la opción.
+                        Text(
+                            text = "Entrar con huella: registra una huella en " +
+                                "Ajustes > Seguridad de tu teléfono para usar esta opción.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth()
                         )
-
-                        // Mensaje de error (validación, contraseña incorrecta, cuenta bloqueada, sin conexión)
-                        estado.error?.let { mensaje ->
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                text = mensaje,
-                                color = MaterialTheme.colorScheme.onErrorContainer,
-                                style = MaterialTheme.typography.bodyMedium,
+                        TextButton(
+                            onClick = { revision++ },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Revisar de nuevo")
+                        }
+                    } else {
+                        if (acceso.hayCredenciales()) {
+                            OutlinedButton(
+                                onClick = {
+                                    acceso.autenticar(
+                                        onExito = {
+                                            acceso.leerCredenciales()?.let { (usuario, clave) ->
+                                                viewModel.onUsernameChange(usuario)
+                                                viewModel.onPasswordChange(clave)
+                                                viewModel.entrar()
+                                            }
+                                        },
+                                        onError = { viewModel.mostrarError(it) }
+                                    )
+                                },
+                                enabled = !estado.cargando,
+                                shape = RoundedCornerShape(14.dp),
+                                border = androidx.compose.foundation.BorderStroke(1.5.dp, Dorado),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(MaterialTheme.shapes.small)
-                                    .background(MaterialTheme.colorScheme.errorContainer)
-                                    .padding(12.dp)
-                            )
-                        }
-
-                        Spacer(Modifier.height(20.dp))
-
-                        Button(
-                            onClick = { viewModel.entrar() },
-                            enabled = !estado.cargando,
-                            modifier = Modifier.fillMaxWidth().height(52.dp)
-                        ) {
-                            if (estado.cargando) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(22.dp),
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                    strokeWidth = 2.dp
-                                )
-                            } else {
-                                Text("Entrar", style = MaterialTheme.typography.titleMedium)
-                            }
-                        }
-
-                        // ---------- Huella dactilar ----------
-                        // Se vuelve a revisar al tocar "Revisar de nuevo" (por si la persona
-                        // acaba de registrar su huella en los ajustes del teléfono).
-                        var revision by remember { mutableStateOf(0) }
-                        val huellaDisponible = remember(revision) { acceso.disponible() }
-
-                        Spacer(Modifier.height(12.dp))
-
-                        if (!huellaDisponible) {
-                            // El teléfono no tiene huella registrada (o no tiene sensor):
-                            // se explica en lugar de ocultar la opción.
-                            Text(
-                                text = "Entrar con huella: registra una huella en " +
-                                    "Ajustes > Seguridad de tu teléfono para usar esta opción.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                            TextButton(
-                                onClick = { revision++ },
-                                modifier = Modifier.fillMaxWidth()
+                                    .height(52.dp)
                             ) {
-                                Text("Revisar de nuevo")
+                                Icon(
+                                    imageVector = Iconos.Huella,
+                                    contentDescription = null,
+                                    tint = DoradoOscuro,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                                Spacer(Modifier.width(10.dp))
+                                Text("Entrar con huella", style = MaterialTheme.typography.titleSmall)
                             }
                         } else {
-                            if (acceso.hayCredenciales()) {
-                                OutlinedButton(
-                                    onClick = {
-                                        acceso.autenticar(
-                                            onExito = {
-                                                acceso.leerCredenciales()?.let { (usuario, clave) ->
-                                                    viewModel.onUsernameChange(usuario)
-                                                    viewModel.onPasswordChange(clave)
-                                                    viewModel.entrar()
-                                                }
-                                            },
-                                            onError = { viewModel.mostrarError(it) }
-                                        )
-                                    },
-                                    enabled = !estado.cargando,
-                                    modifier = Modifier.fillMaxWidth().height(52.dp)
-                                ) {
-                                    Text("Entrar con huella", style = MaterialTheme.typography.titleMedium)
-                                }
-                            } else {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Checkbox(
-                                        checked = estado.recordarHuella,
-                                        onCheckedChange = viewModel::onRecordarChange
-                                    )
-                                    Text("Recordar para entrar con huella")
-                                }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Checkbox(
+                                    checked = estado.recordarHuella,
+                                    onCheckedChange = viewModel::onRecordarChange,
+                                    colors = CheckboxDefaults.colors(checkedColor = MaterialTheme.colorScheme.primary)
+                                )
+                                Text("Recordar para entrar con huella")
                             }
                         }
                     }
-                }
 
-                // ---------- Cuenta nueva, recuperar contraseña, mapa y ayuda ----------
-                Spacer(Modifier.height(16.dp))
-                OutlinedButton(
-                    onClick = onRegistrarse,
-                    enabled = !estado.cargando,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Crear una cuenta")
-                }
-                TextButton(onClick = onRecuperar) {
-                    Text("¿Olvidaste tu contraseña?")
-                }
-                OutlinedButton(
-                    onClick = onVerPoligonos,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("📍 Ver polígonos cercanos (GPS)")
-                }
-                TextButton(onClick = onAyuda) {
-                    Text("Ayuda y contacto")
+                    // ---------- Cuenta nueva ----------
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "¿Primera vez aquí?",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        TextButton(
+                            onClick = onRegistrarse,
+                            enabled = !estado.cargando
+                        ) {
+                            Text(
+                                text = "Crear una cuenta",
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+
+                    // ---------- Mapa y ayuda ----------
+                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        TextButton(onClick = onVerPoligonos) {
+                            Icon(
+                                imageVector = Iconos.Ubicacion,
+                                contentDescription = null,
+                                tint = DoradoOscuro,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("Polígonos cercanos", color = DoradoOscuro)
+                        }
+                        TextButton(onClick = onAyuda) {
+                            Icon(
+                                imageVector = Iconos.Ayuda,
+                                contentDescription = null,
+                                tint = DoradoOscuro,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("Ayuda y contacto", color = DoradoOscuro)
+                        }
+                    }
+
+                    // ---------- Versión de la app y plataforma donde corre ----------
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = "VERSIÓN 1.4 · ${nombreDispositivo().uppercase()}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.outline,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Spacer(Modifier.navigationBarsPadding())
                 }
             }
         }
     }
 }
 
+/**
+ * Greca de rombos dorados muy tenue sobre la franja guinda (solo decoración).
+ * Se dibuja en la mitad derecha para no estorbar la lectura del texto.
+ */
+private fun Modifier.greca(): Modifier = drawBehind {
+    val lado = 26.dp.toPx()
+    val paso = 36.dp.toPx()
+    val trazo = Stroke(width = 1.5.dp.toPx())
+    val color = Dorado.copy(alpha = 0.16f)
+
+    var y = -paso / 2
+    while (y < size.height + paso) {
+        var x = size.width * 0.45f
+        while (x < size.width + paso) {
+            val rombo = Path().apply {
+                moveTo(x, y - lado / 2)
+                lineTo(x + lado / 2, y)
+                lineTo(x, y + lado / 2)
+                lineTo(x - lado / 2, y)
+                close()
+            }
+            drawPath(rombo, color = color, style = trazo)
+            drawCircle(color = color, radius = lado / 6, center = Offset(x, y), style = trazo)
+            x += paso
+        }
+        y += paso
+    }
+}

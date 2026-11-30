@@ -91,6 +91,7 @@ fun PanelPersonalScreen(
             item { BotonMenu("🕘", "Horarios de atención", onClick = { onNavegar(Pantalla.Horarios(usuario)) }) }
             item { BotonMenu("📄", "Exportar agenda (PDF / Excel)", onClick = { onNavegar(Pantalla.Exportar(usuario)) }) }
             item { BotonMenu("📍", "Polígonos en el mapa (GPS)", onClick = { onNavegar(Pantalla.Poligonos) }) }
+            item { BotonMenu("👤", "Mi cuenta y contraseña", onClick = { onNavegar(Pantalla.MiCuenta(usuario)) }) }
         }
 
         item { TituloSeccion("Solicitudes por confirmar") }

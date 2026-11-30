@@ -17,7 +17,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.poligono.cop.composeApp.componentes.Aviso
-import com.poligono.cop.composeApp.componentes.BotonMenu
+import com.poligono.cop.composeApp.componentes.MenuCuadricula
+import com.poligono.cop.composeApp.componentes.OpcionMenu
 import com.poligono.cop.composeApp.componentes.DialogoConfirmar
 import com.poligono.cop.composeApp.componentes.FilaResumen
 import com.poligono.cop.composeApp.componentes.MensajeVacio
@@ -68,7 +69,7 @@ fun PanelUsuarioScreen(
     PanelBase(usuario, estado, onActualizar = vm::cargar, onCerrarSesion = onCerrarSesion) {
         // COP-RNN-07: recordatorio visible aunque las notificaciones estén apagadas
         items(proximas24h, key = { "recordatorio-${it.id}" }) { cita ->
-            Aviso("⏰ Recordatorio: ${cita.servicio} el ${FechasApp.larga(cita.fecha)} a las ${cita.hora}.")
+            Aviso("Recordatorio: ${cita.servicio} el ${FechasApp.larga(cita.fecha)} a las ${cita.hora}.")
         }
 
         item {
@@ -79,22 +80,39 @@ fun PanelUsuarioScreen(
             )
         }
 
+        // Accesos en cuadrícula (mismas opciones de siempre)
         item {
-            BotonMenu("📅", "Agendar una cita", onClick = { onNavegar(Pantalla.Agendar(usuario)) })
-        }
-        item {
-            BotonMenu(
-                icono = "🔔",
-                texto = "Avisos del Centro",
-                onClick = { onNavegar(Pantalla.Notificaciones(usuario)) },
-                insignia = avisosSinLeer
+            MenuCuadricula(
+                listOf(
+                    OpcionMenu(
+                        icono = "📅",
+                        texto = "Agendar una cita",
+                        onClick = { onNavegar(Pantalla.Agendar(usuario)) },
+                        destacada = true
+                    ),
+                    OpcionMenu(
+                        icono = "🔔",
+                        texto = "Avisos del Centro",
+                        onClick = { onNavegar(Pantalla.Notificaciones(usuario)) },
+                        insignia = avisosSinLeer
+                    ),
+                    OpcionMenu(
+                        icono = "📍",
+                        texto = "Polígonos cercanos",
+                        onClick = { onNavegar(Pantalla.Poligonos) }
+                    ),
+                    OpcionMenu(
+                        icono = "👤",
+                        texto = "Mi cuenta y contraseña",
+                        onClick = { onNavegar(Pantalla.MiCuenta(usuario)) }
+                    ),
+                    OpcionMenu(
+                        icono = "❓",
+                        texto = "Ayuda y contacto",
+                        onClick = { onNavegar(Pantalla.Ayuda) }
+                    )
+                )
             )
-        }
-        item {
-            BotonMenu("📍", "Polígonos cercanos (GPS)", onClick = { onNavegar(Pantalla.Poligonos) })
-        }
-        item {
-            BotonMenu("❓", "Ayuda y contacto", onClick = { onNavegar(Pantalla.Ayuda) })
         }
 
         item { TituloSeccion("Mis próximas citas") }
@@ -200,7 +218,7 @@ private fun AccionesCitaUsuario(
                 }
             }
         ) {
-            Text("📆 Agregar a mi calendario")
+            Text("Agregar a mi calendario")
         }
     }
 }

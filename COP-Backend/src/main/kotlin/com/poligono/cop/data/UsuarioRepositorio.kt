@@ -61,6 +61,29 @@ object UsuarioRepositorio {
         ) > 0
     }
 
+    /** ¿Otra cuenta (distinta de [username]) ya usa ese correo? */
+    fun existeCorreoDeOtro(
+        correo: String,
+        username: String
+    ): Boolean {
+        return BaseDatos.entero(
+            "SELECT COUNT(*) FROM usuarios WHERE correo <> '' AND LOWER(correo) = ? AND username <> ?",
+            correo.trim().lowercase(),
+            username
+        ) > 0
+    }
+
+    fun actualizarCorreo(
+        username: String,
+        correo: String
+    ) {
+        BaseDatos.ejecutar(
+            "UPDATE usuarios SET correo = ? WHERE username = ?",
+            correo.trim(),
+            username
+        )
+    }
+
     fun crear(
         username: String,
         contrasenaHash: String,

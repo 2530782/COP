@@ -52,6 +52,9 @@ sealed interface Pantalla {
     data class Exportar(val usuario: Usuario) : Pantalla
     data class Reportes(val usuario: Usuario, val visita: Long = ahoraMillis()) : Pantalla
 
+    /** Mi cuenta: correo y cambio de contraseña (cualquier rol). */
+    data class MiCuenta(val usuario: Usuario, val visita: Long = ahoraMillis()) : Pantalla
+
     companion object {
         /** AQUÍ SE ENRUTA POR ROL: cada rol tiene su propia vista. */
         fun segunRol(usuario: Usuario): Pantalla = when (usuario.rol) {

@@ -1,5 +1,6 @@
 package com.poligono.cop.composeApp.componentes
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,11 +18,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,7 +30,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.poligono.cop.composeApp.tema.Dorado
+import com.poligono.cop.composeApp.tema.DoradoClaro
+import com.poligono.cop.composeApp.tema.DoradoOscuro
+import com.poligono.cop.composeApp.tema.DoradoSobreGuinda
+import com.poligono.cop.composeApp.tema.GuindaOscuro
+import com.poligono.cop.domain.model.Rol
+import com.poligono.cop.domain.util.FechasApp
 import com.poligono.cop.domain.model.Cita
 import com.poligono.cop.domain.model.EstadoCita
 import com.poligono.cop.domain.model.Servicio
@@ -46,89 +56,131 @@ import com.poligono.cop.domain.model.Usuario
  */
 @Composable
 fun EncabezadoPanel(usuario: Usuario, onCerrarSesion: () -> Unit, onRegresar: (() -> Unit)? = null) {
-    Surface(color = MaterialTheme.colorScheme.primary) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .statusBarsPadding()   // no se encima con la barra de estado del teléfono
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Círculo con las iniciales del usuario
-            Box(
+    // Al paciente se le saluda por su nombre; al personal se le muestra su nombre completo
+    val titulo = if (usuario.rol == Rol.USUARIO) {
+        "Hola, ${primerNombre(usuario.nombre)}"
+    } else {
+        usuario.nombre
+    }
+
+    Column {
+        Surface(color = MaterialTheme.colorScheme.primary) {
+            Row(
                 modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
+                    .fillMaxWidth()
+                    .statusBarsPadding()   // no se encima con la barra de estado del teléfono
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = iniciales(usuario.nombre),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = usuario.nombre,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = usuario.rol.etiqueta,
-                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-            if (onRegresar != null) {
-                TextButton(onClick = onRegresar) {
-                    Text("Regresar", color = MaterialTheme.colorScheme.onPrimary)
+                // Círculo dorado con las iniciales del usuario
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(Dorado),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = iniciales(usuario.nombre),
+                        color = GuindaOscuro,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.ExtraBold
+                    )
                 }
-            } else {
-                TextButton(onClick = onCerrarSesion) {
-                    Text("Salir", color = MaterialTheme.colorScheme.onPrimary)
+
+                Spacer(Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = titulo,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = usuario.rol.etiqueta.uppercase() + " · POLÍGONO GUADALUPE",
+                        color = DoradoSobreGuinda,
+                        style = MaterialTheme.typography.labelSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
+
+                Spacer(Modifier.width(8.dp))
+
+                BotonEncabezado(
+                    texto = if (onRegresar != null) "Regresar" else "Salir",
+                    onClick = onRegresar ?: onCerrarSesion
+                )
             }
         }
+
+        // Franja dorada debajo de la barra guinda
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .background(Dorado)
+        )
     }
 }
 
-/** Título de cada sección dentro de un panel. */
+/** Botón claro para las barras guinda ("Salir", "Regresar"). */
+@Composable
+fun BotonEncabezado(texto: String, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.35f)),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Icon(
+            imageVector = if (texto == "Salir") Iconos.Salir else Iconos.Atras,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(18.dp)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(texto, color = Color.White)
+    }
+}
+
+/** Título de cada sección: texto corto en mayúsculas y en dorado. */
 @Composable
 fun TituloSeccion(texto: String, modifier: Modifier = Modifier) {
     Text(
-        text = texto,
-        style = MaterialTheme.typography.titleMedium,
+        text = texto.uppercase(),
+        style = MaterialTheme.typography.labelLarge,
         fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onBackground,
-        modifier = modifier.padding(top = 8.dp)
+        letterSpacing = 1.4.sp,
+        color = DoradoOscuro,
+        modifier = modifier.padding(top = 14.dp, bottom = 2.dp)
     )
 }
 
-/** Tarjeta pequeña con un número grande (ej. "3  Pendientes"). */
+/** Tarjeta pequeña con un número grande (ej. "3  Por confirmar"). */
 @Composable
 fun TarjetaResumen(numero: Int, texto: String, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+        shape = MaterialTheme.shapes.medium,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp, horizontal = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 14.dp, horizontal = 14.dp)
         ) {
             Text(
                 text = numero.toString(),
                 style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
+                color = MaterialTheme.colorScheme.primary
             )
             Text(
                 text = texto,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
-                textAlign = TextAlign.Center
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }
@@ -160,55 +212,102 @@ fun TarjetaCita(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = cita.servicio,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
-                )
-                EtiquetaEstado(cita.estado)
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "${formatearFecha(cita.fecha)} · ${cita.hora} h",
-                style = MaterialTheme.typography.bodyLarge
-            )
-            if (mostrarProfesional) {
-                Text(
-                    text = "Atiende: ${cita.profesional}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (mostrarPaciente) {
-                val telefono = if (cita.pacienteTelefono.isNotBlank()) " · ${cita.pacienteTelefono}" else ""
-                Text(
-                    text = "Paciente: ${cita.paciente}$telefono",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (cita.notas.isNotBlank()) {
-                Text(
-                    text = "Comentario: ${cita.notas}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (cita.motivo.isNotBlank()) {
-                Text(
-                    text = cita.motivo,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            Row(verticalAlignment = Alignment.Top) {
+                BloqueFecha(cita.fecha)
+
+                Spacer(Modifier.width(14.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = cita.servicio,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        EtiquetaEstado(cita.estado)
+                    }
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = "${cita.hora} h · ${formatearFecha(cita.fecha)}",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    if (mostrarProfesional) {
+                        Text(
+                            text = "Atiende: ${cita.profesional}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (mostrarPaciente) {
+                        val telefono = if (cita.pacienteTelefono.isNotBlank()) " · ${cita.pacienteTelefono}" else ""
+                        Text(
+                            text = "Paciente: ${cita.paciente}$telefono",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (cita.notas.isNotBlank()) {
+                        Text(
+                            text = "Comentario: ${cita.notas}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    if (cita.motivo.isNotBlank()) {
+                        Text(
+                            text = cita.motivo,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
             }
             acciones()
         }
+    }
+}
+
+/** Cuadro guinda con el día de la cita: "JUE / 3 / DIC". */
+@Composable
+fun BloqueFecha(fecha: String) {
+    // FechasApp.corta da "jue 3 dic"
+    val partes = FechasApp.corta(fecha).split(" ")
+    val dia = partes.getOrNull(0)?.uppercase() ?: ""
+    val numero = partes.getOrNull(1) ?: ""
+    val mes = partes.getOrNull(2)?.uppercase() ?: ""
+
+    Column(
+        modifier = Modifier
+            .width(60.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(MaterialTheme.colorScheme.primary)
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = dia,
+            color = DoradoSobreGuinda,
+            style = MaterialTheme.typography.labelSmall
+        )
+        Text(
+            text = numero,
+            color = Color.White,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.ExtraBold
+        )
+        Text(
+            text = mes,
+            color = DoradoSobreGuinda,
+            style = MaterialTheme.typography.labelSmall
+        )
     }
 }
 
@@ -216,12 +315,12 @@ fun TarjetaCita(
 @Composable
 fun EtiquetaEstado(estado: EstadoCita) {
     val (fondo, texto) = when (estado) {
-        EstadoCita.PENDIENTE -> Color(0xFFFFF1C2) to Color(0xFF6B4E00)
-        EstadoCita.CONFIRMADA -> Color(0xFFD6F2DD) to Color(0xFF1B5E2B)
-        EstadoCita.CANCELADA -> Color(0xFFFADBD8) to Color(0xFF8C1D18)
-        EstadoCita.RECHAZADA -> Color(0xFFFADBD8) to Color(0xFF8C1D18)
-        EstadoCita.ATENDIDA -> Color(0xFFE1E6EC) to Color(0xFF3A4A5C)
-        EstadoCita.INASISTENCIA -> Color(0xFFFFE0CC) to Color(0xFF7A3300)
+        EstadoCita.PENDIENTE -> DoradoClaro to Color(0xFF6A4D1C)
+        EstadoCita.CONFIRMADA -> Color(0xFFDDF0E2) to Color(0xFF1B5E2B)
+        EstadoCita.CANCELADA -> Color(0xFFF8DCE2) to Color(0xFF7A1631)
+        EstadoCita.RECHAZADA -> Color(0xFFF8DCE2) to Color(0xFF7A1631)
+        EstadoCita.ATENDIDA -> Color(0xFFE8E4E1) to Color(0xFF4A4144)
+        EstadoCita.INASISTENCIA -> Color(0xFFFCE3D2) to Color(0xFF7A3300)
     }
     Text(
         text = estado.etiqueta,
@@ -240,21 +339,26 @@ fun EtiquetaEstado(estado: EstadoCita) {
 fun TarjetaServicio(servicio: Servicio, profesionales: List<String>) {
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = servicio.nombre,
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
                     text = "${servicio.duracionMinutos} min",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.secondaryContainer)
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
             Spacer(Modifier.height(4.dp))
@@ -299,6 +403,7 @@ fun MensajeVacio(texto: String) {
 fun MensajeError(texto: String, onReintentar: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -318,6 +423,12 @@ fun iniciales(nombre: String): String =
         .take(2)
         .joinToString("") { it.first().uppercase() }
         .ifEmpty { "?" }
+
+/** "Lic. Carlos Ortiz" -> "Carlos",  "Ana López" -> "Ana" */
+fun primerNombre(nombre: String): String =
+    nombre.split(" ")
+        .firstOrNull { it.isNotBlank() && !it.endsWith(".") }
+        ?: nombre
 
 /** "2026-10-12" -> "12/10/2026" */
 fun formatearFecha(fecha: String): String {

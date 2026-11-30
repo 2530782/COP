@@ -29,6 +29,9 @@ class AuthService(
     private val reloj: () -> Long = { System.currentTimeMillis() }
 ) {
 
+    /** Códigos equivocados por cuenta: al 5.º error el código se anula (evita adivinarlo). */
+    private val codigosFallidos = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
     // @Synchronized: si llegan dos peticiones al mismo tiempo, se atienden una por una
     @Synchronized
     fun iniciarSesion(usuarioOCorreo: String, password: String): ResultadoLogin {
@@ -111,6 +114,7 @@ class AuthService(
         val codigo = Contrasenas.codigoRecuperacion()
 
         UsuarioRepositorio.guardarCodigo(usuario.username, codigo, reloj() + 15 * 60_000)
+        codigosFallidos.remove(usuario.username)
         Bitacora.info("Código de recuperación generado para ${usuario.username}")
         return codigo
     }
@@ -128,11 +132,66 @@ class AuthService(
             usuario.codigoExpira > reloj()
 
         if (!valido) {
+            // Tras 5 códigos equivocados se anula el código: hay que pedir uno nuevo
+            if (usuario != null && usuario.codigoRecuperacion != null) {
+                val fallos = (codigosFallidos[usuario.username] ?: 0) + 1
+
+                if (fallos >= 5) {
+                    UsuarioRepositorio.guardarCodigo(usuario.username, null, 0)
+                    codigosFallidos.remove(usuario.username)
+                    Bitacora.info("Código de recuperación anulado por intentos fallidos: ${usuario.username}")
+                } else {
+                    codigosFallidos[usuario.username] = fallos
+                }
+            }
+
             throw ErrorNegocio(HttpStatusCode.BadRequest, "El código no es válido o ya expiró. Solicita uno nuevo.")
         }
 
         Validaciones.contrasena(nuevaPassword)
         UsuarioRepositorio.cambiarContrasena(usuario!!.username, Contrasenas.cifrar(nuevaPassword))
+        codigosFallidos.remove(usuario.username)
         Bitacora.info("Contraseña restablecida para ${usuario.username}")
+    }
+
+    /** La persona con sesión cambia su propia contraseña (debe escribir la actual). */
+    fun cambiarContrasena(
+        username: String,
+        actual: String,
+        nueva: String
+    ) {
+        val usuario = UsuarioRepositorio.buscar(username)
+            ?: throw ErrorNegocio(HttpStatusCode.NotFound, "La cuenta no existe.")
+
+        if (!Contrasenas.verificar(actual, usuario.contrasenaHash)) {
+            throw ErrorNegocio(HttpStatusCode.BadRequest, "La contraseña actual no es correcta.")
+        }
+
+        if (actual == nueva) {
+            throw ErrorNegocio(HttpStatusCode.BadRequest, "La contraseña nueva debe ser distinta de la actual.")
+        }
+
+        Validaciones.contrasena(nueva)
+        UsuarioRepositorio.cambiarContrasena(usuario.username, Contrasenas.cifrar(nueva))
+        Bitacora.info("Contraseña cambiada por su dueño: ${usuario.username}")
+    }
+
+    /** La persona con sesión registra o cambia su correo (vacío = quitarlo). */
+    fun actualizarCorreo(
+        username: String,
+        correo: String
+    ) {
+        val limpio = correo.trim()
+
+        if (limpio.isNotEmpty()) {
+            Validaciones.correo(limpio)
+
+            if (UsuarioRepositorio.existeCorreoDeOtro(limpio, username)) {
+                throw ErrorNegocio(HttpStatusCode.Conflict, "Ya existe otra cuenta con ese correo.")
+            }
+        }
+
+        UsuarioRepositorio.actualizarCorreo(username, limpio)
+        Bitacora.info("Correo actualizado: $username")
     }
 }

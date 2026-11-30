@@ -10,6 +10,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
+import io.ktor.client.request.put
 import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
@@ -330,5 +331,83 @@ class ApplicationTest {
 
         // A los pacientes se les sigue mostrando mientras no haya servicio de correo (modo demo)
         assertNotNull(codigoRecuperacion(client, "ana"))
+    }
+
+    // ---------- Mi cuenta: cambiar contraseña y correo ----------
+
+    @Test
+    fun cadaQuienCambiaSuPropiaContrasena() = testApplication {
+        val url = baseNueva()
+        application { module(url) }
+        val tokenFisio = token(client, "fisio", "Especialista2026!")
+
+        // Con la contraseña actual equivocada no se cambia
+        val mal = client.put("/cuenta/contrasena") {
+            header(HttpHeaders.Authorization, "Bearer $tokenFisio")
+            contentType(ContentType.Application.Json)
+            setBody("""{"actual":"otra123","nueva":"MiClave2026"}""")
+        }
+        assertEquals(HttpStatusCode.BadRequest, mal.status)
+
+        val bien = client.put("/cuenta/contrasena") {
+            header(HttpHeaders.Authorization, "Bearer $tokenFisio")
+            contentType(ContentType.Application.Json)
+            setBody("""{"actual":"Especialista2026!","nueva":"MiClave2026"}""")
+        }
+        assertEquals(HttpStatusCode.OK, bien.status)
+
+        val auth = AuthService()
+        assertIs<ResultadoLogin.Exito>(auth.iniciarSesion("fisio", "MiClave2026"))
+    }
+
+    @Test
+    fun cambiarContrasenaPideSesion() = testApplication {
+        val url = baseNueva()
+        application { module(url) }
+
+        val respuesta = client.put("/cuenta/contrasena") {
+            contentType(ContentType.Application.Json)
+            setBody("""{"actual":"x","nueva":"MiClave2026"}""")
+        }
+        assertEquals(HttpStatusCode.Unauthorized, respuesta.status)
+    }
+
+    @Test
+    fun cadaQuienRegistraSuCorreo() = testApplication {
+        val url = baseNueva()
+        application { module(url) }
+        val tokenPersonal = token(client, "personal", "Personal2026!")
+
+        val invalido = client.put("/cuenta/correo") {
+            header(HttpHeaders.Authorization, "Bearer $tokenPersonal")
+            contentType(ContentType.Application.Json)
+            setBody("""{"correo":"no-es-correo"}""")
+        }
+        assertEquals(HttpStatusCode.BadRequest, invalido.status)
+
+        val valido = client.put("/cuenta/correo") {
+            header(HttpHeaders.Authorization, "Bearer $tokenPersonal")
+            contentType(ContentType.Application.Json)
+            setBody("""{"correo":"martha.ramirez@ejemplo.com"}""")
+        }
+        assertEquals(HttpStatusCode.OK, valido.status)
+        assertTrue(valido.bodyAsText().contains("martha.ramirez@ejemplo.com"))
+    }
+
+    @Test
+    fun cincoCodigosEquivocadosAnulanElCodigo() {
+        BaseDatos.iniciar(baseNueva())
+        crearPaciente("ana", "Paciente2026!", "Ana López")
+        val auth = AuthService()
+        val codigo = auth.generarCodigo("ana")!!
+        val equivocado = if (codigo == "000000") "111111" else "000000"
+
+        repeat(5) {
+            runCatching { auth.restablecer("ana", equivocado, "NuevaClave2026") }
+        }
+
+        // Aunque ahora escriba el código correcto, ya no sirve: debe pedir uno nuevo
+        val resultado = runCatching { auth.restablecer("ana", codigo, "NuevaClave2026") }
+        assertTrue(resultado.isFailure)
     }
 }

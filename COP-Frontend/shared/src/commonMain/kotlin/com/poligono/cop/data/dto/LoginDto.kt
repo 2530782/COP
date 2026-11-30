@@ -72,6 +72,19 @@ data class RestablecerRequest(
     val nuevaPassword: String
 )
 
+/** PUT /cuenta/contrasena: cambiar la propia contraseña (con sesión). */
+@Serializable
+data class CambiarContrasenaRequest(
+    val actual: String,
+    val nueva: String
+)
+
+/** PUT /cuenta/correo: registrar o cambiar el propio correo (con sesión). */
+@Serializable
+data class ActualizarCorreoRequest(
+    val correo: String
+)
+
 /** Respuesta del backend cuando algo sale mal (400, 401, 403, 404, 409...). */
 @Serializable
 data class RespuestaError(

@@ -55,6 +55,7 @@ fun PanelProfesionalScreen(
         }
 
         item { BotonMenu("📍", "Polígonos en el mapa (GPS)", onClick = { onNavegar(Pantalla.Poligonos) }) }
+        item { BotonMenu("👤", "Mi cuenta y contraseña", onClick = { onNavegar(Pantalla.MiCuenta(usuario)) }) }
 
         item { TituloSeccion("Mi agenda de hoy") }
         if (deHoy.isEmpty()) {
