@@ -116,7 +116,8 @@ fun Route.rutasAuth(auth: AuthService) {
                 exito = true,
                 mensaje = "Si la cuenta existe y tiene un correo registrado, te enviamos un código de 6 dígitos " +
                     "que vence en 15 minutos. Revisa también la carpeta de spam. " +
-                    "Si no te llega, pide al administrador del Centro que cambie tu contraseña.",
+                    "Si no tienes correo registrado o no te llega, acude al Centro o llama al " +
+                    "${Configuracion.telefonoCentro} para que te den una contraseña temporal.",
                 codigoDemo = if (mostrarEnPantalla) codigo else null
             )
         )

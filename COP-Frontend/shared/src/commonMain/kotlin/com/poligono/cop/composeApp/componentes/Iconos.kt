@@ -152,6 +152,16 @@ object Iconos {
         )
     }
 
+    val Pacientes: ImageVector by lazy {
+        icono(
+            "pacientes",
+            circulo(9f, 8f, 3.5f),
+            "M3 20a6 6 0 0 1 12 0",
+            circulo(17f, 9f, 2.5f),
+            "M16 14.2a5 5 0 0 1 5 5.8"
+        )
+    }
+
     val Lista: ImageVector by lazy {
         icono(
             "lista",
@@ -178,6 +188,7 @@ fun iconoDeMenu(emoji: String): ImageVector? {
         "🛠️", "🛠" -> Iconos.Alerta
         "📋" -> Iconos.Lista
         "👤" -> Iconos.Usuario
+        "👥" -> Iconos.Pacientes
         else -> null
     }
 }

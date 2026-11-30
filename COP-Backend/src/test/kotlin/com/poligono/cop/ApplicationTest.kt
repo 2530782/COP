@@ -410,4 +410,85 @@ class ApplicationTest {
         val resultado = runCatching { auth.restablecer("ana", codigo, "NuevaClave2026") }
         assertTrue(resultado.isFailure)
     }
+
+    // ---------- Pacientes sin correo: contraseña temporal en el Centro ----------
+
+    @Test
+    fun elPersonalDaUnaContrasenaTemporalAUnPaciente() = testApplication {
+        val url = baseNueva()
+        application { module(url) }
+        client.get("/")
+        crearPaciente("ana", "Paciente2026!", "Ana López")
+        val tokenPersonal = token(client, "personal", "Personal2026!")
+
+        // Lo busca por su nombre
+        val lista = client.get("/pacientes?buscar=ana") {
+            header(HttpHeaders.Authorization, "Bearer $tokenPersonal")
+        }.bodyAsText()
+        assertTrue(lista.contains("Ana López"))
+
+        val respuesta = client.post("/pacientes/ana/contrasena-temporal") {
+            header(HttpHeaders.Authorization, "Bearer $tokenPersonal")
+        }
+        assertEquals(HttpStatusCode.OK, respuesta.status)
+
+        val temporal = Json.parseToJsonElement(respuesta.bodyAsText())
+            .jsonObject["contrasenaTemporal"]!!.jsonPrimitive.content
+
+        // La contraseña anterior ya no sirve y la temporal sí
+        val auth = AuthService()
+        assertIs<ResultadoLogin.Incorrecto>(auth.iniciarSesion("ana", "Paciente2026!"))
+        assertIs<ResultadoLogin.Exito>(auth.iniciarSesion("ana", temporal))
+    }
+
+    @Test
+    fun soloAdminYPersonalDanContrasenasTemporales() = testApplication {
+        val url = baseNueva()
+        application { module(url) }
+        client.get("/")
+        crearPaciente("ana", "Paciente2026!", "Ana López")
+        val tokenFisio = token(client, "fisio", "Especialista2026!")
+
+        val respuesta = client.post("/pacientes/ana/contrasena-temporal") {
+            header(HttpHeaders.Authorization, "Bearer $tokenFisio")
+        }
+        assertEquals(HttpStatusCode.Forbidden, respuesta.status)
+    }
+
+    @Test
+    fun noSeDaContrasenaTemporalAUnaCuentaDelCentro() = testApplication {
+        val url = baseNueva()
+        application { module(url) }
+        val tokenPersonal = token(client, "personal", "Personal2026!")
+
+        // Ni el personal puede cambiarle la contraseña al administrador de esta forma
+        val respuesta = client.post("/pacientes/admin/contrasena-temporal") {
+            header(HttpHeaders.Authorization, "Bearer $tokenPersonal")
+        }
+        assertEquals(HttpStatusCode.NotFound, respuesta.status)
+    }
+
+    @Test
+    fun registrarseExigeCorreo() = testApplication {
+        val url = baseNueva()
+        application { module(url) }
+
+        val sinCorreo = client.post("/registro") {
+            contentType(ContentType.Application.Json)
+            setBody(
+                """{"username":"maria","password":"MiClave2026","nombre":"María Pérez",""" +
+                    """"telefono":"7751234567","correo":"","aceptaPrivacidad":true}"""
+            )
+        }
+        assertEquals(HttpStatusCode.BadRequest, sinCorreo.status)
+
+        val conCorreo = client.post("/registro") {
+            contentType(ContentType.Application.Json)
+            setBody(
+                """{"username":"maria","password":"MiClave2026","nombre":"María Pérez",""" +
+                    """"telefono":"7751234567","correo":"maria.perez@ejemplo.com","aceptaPrivacidad":true}"""
+            )
+        }
+        assertEquals(HttpStatusCode.Created, conCorreo.status)
+    }
 }

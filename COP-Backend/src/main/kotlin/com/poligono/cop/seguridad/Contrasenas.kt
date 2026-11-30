@@ -53,6 +53,26 @@ object Contrasenas {
         return numero.toString().padStart(6, '0')
     }
 
+    /**
+     * Contraseña temporal para un paciente que la olvidó y no tiene correo:
+     * 4 letras y 4 números (ej. "tkmz4827"), fácil de dictar y que cumple las reglas.
+     * Se evitan letras que se confunden (i, l, o).
+     */
+    fun temporal(): String {
+        val letras = "abcdefghjkmnpqrstuvwxyz"
+        val texto = StringBuilder()
+
+        repeat(4) {
+            texto.append(letras[aleatorio.nextInt(letras.length)])
+        }
+
+        repeat(4) {
+            texto.append(aleatorio.nextInt(10))
+        }
+
+        return texto.toString()
+    }
+
     private fun derivar(
         contrasena: String,
         sal: ByteArray,

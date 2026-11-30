@@ -21,6 +21,14 @@ object Validar {
     fun correoOpcional(valor: String): String? =
         if (valor.isBlank() || regexCorreo.matches(valor.trim())) null else "El correo no es válido."
 
+    /** Correo obligatorio (al crear cuenta): ahí llega el código si se olvida la contraseña. */
+    fun correo(valor: String): String? =
+        when {
+            valor.isBlank() -> "Escribe tu correo: ahí te llegará el código si olvidas tu contraseña."
+            !regexCorreo.matches(valor.trim()) -> "El correo no es válido."
+            else -> null
+        }
+
     fun contrasena(valor: String): String? {
         val valida = valor.length >= 6 && valor.any { it.isLetter() } && valor.any { it.isDigit() }
         return if (valida) null else "La contraseña debe tener al menos 6 caracteres, con letras y números."
@@ -41,7 +49,7 @@ class RegistrarUsuarioUseCase(private val repository: CopRepository) {
     ): Result<Usuario> {
         val error = Validar.nombre(nombre)
             ?: Validar.telefono(telefono)
-            ?: Validar.correoOpcional(correo)
+            ?: Validar.correo(correo)
             ?: Validar.username(username)
             ?: Validar.contrasena(password)
             ?: (if (password != confirmar) "Las contraseñas no coinciden." else null)

@@ -84,6 +84,19 @@ class CopApi(
             json(request)
         }
 
+    // ---------- Pacientes (administrador y personal) ----------
+
+    suspend fun pacientes(buscar: String): HttpResponse =
+        client.get("$baseUrl/pacientes") {
+            conToken()
+            parameter("buscar", buscar)
+        }
+
+    suspend fun contrasenaTemporal(username: String): HttpResponse =
+        client.post("$baseUrl/pacientes/${username.encodeURLParameter()}/contrasena-temporal") {
+            conToken()
+        }
+
     suspend fun configuracion(): HttpResponse =
         client.get("$baseUrl/configuracion")
 

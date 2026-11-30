@@ -28,6 +28,7 @@ import com.poligono.cop.composeApp.componentes.TarjetaServicio
 import com.poligono.cop.composeApp.componentes.TituloSeccion
 import com.poligono.cop.composeApp.navegacion.Pantalla
 import com.poligono.cop.data.local.Avisos
+import com.poligono.cop.di.Dependencias
 import com.poligono.cop.data.local.PoligonosRespaldo
 import com.poligono.cop.domain.model.Cita
 import com.poligono.cop.domain.model.Configuracion
@@ -66,6 +67,11 @@ fun PanelUsuarioScreen(
     val historial = estado.citas - activas.toSet()
     val proximas24h = Avisos.citasProximas(estado.citas)
 
+    // Se revisa de nuevo cada vez que el panel se actualiza (por ejemplo, al regresar de Mi cuenta)
+    val sinCorreo = remember(estado.citas) {
+        Dependencias.repository.sesionGuardada()?.correo.isNullOrBlank()
+    }
+
     PanelBase(usuario, estado, onActualizar = vm::cargar, onCerrarSesion = onCerrarSesion) {
         // COP-RNN-07: recordatorio visible aunque las notificaciones estén apagadas
         items(proximas24h, key = { "recordatorio-${it.id}" }) { cita ->
@@ -78,6 +84,18 @@ fun PanelUsuarioScreen(
                 estado.citas.count { it.estado == EstadoCita.ATENDIDA } to "Atendidas",
                 avisosSinLeer to "Avisos nuevos"
             )
+        }
+
+        // Pacientes de antes sin correo: se les pide registrarlo para poder recuperar su contraseña
+        if (sinCorreo) {
+            item {
+                Aviso("Registra tu correo: si olvidas tu contraseña, ahí te llegará el código para cambiarla.")
+            }
+            item {
+                TextButton(onClick = { onNavegar(Pantalla.MiCuenta(usuario)) }) {
+                    Text("Registrar mi correo")
+                }
+            }
         }
 
         // Accesos en cuadrícula (mismas opciones de siempre)

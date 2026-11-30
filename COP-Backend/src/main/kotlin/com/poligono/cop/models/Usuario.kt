@@ -84,6 +84,24 @@ data class ActualizarCorreoRequest(
     val correo: String
 )
 
+/** GET /pacientes: lo que el personal ve de cada paciente al buscarlo. */
+@Serializable
+data class PacienteDto(
+    val username: String,
+    val nombre: String,
+    val telefono: String = "",
+    val correo: String = "",
+    val activo: Boolean = true
+)
+
+/** POST /pacientes/{username}/contrasena-temporal: la contraseña que se le dicta al paciente. */
+@Serializable
+data class ContrasenaTemporalResponse(
+    val exito: Boolean = true,
+    val mensaje: String,
+    val contrasenaTemporal: String
+)
+
 /** POST /recuperar: pide un código para cambiar la contraseña (COP-RN-02). */
 @Serializable
 data class RecuperarRequest(

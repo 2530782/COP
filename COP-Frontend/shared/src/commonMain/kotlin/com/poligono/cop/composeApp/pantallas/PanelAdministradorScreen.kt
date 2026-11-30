@@ -65,6 +65,7 @@ fun PanelAdministradorScreen(
         item { BotonMenu("📄", "Exportar agenda (PDF / Excel)", onClick = { onNavegar(Pantalla.Exportar(usuario)) }) }
         item { BotonMenu("🛠️", "Reportes de fallas", onClick = { onNavegar(Pantalla.Reportes(usuario)) }) }
         item { BotonMenu("📍", "Polígonos en el mapa (GPS)", onClick = { onNavegar(Pantalla.Poligonos) }) }
+        item { BotonMenu("👥", "Pacientes (contraseña temporal)", onClick = { onNavegar(Pantalla.Pacientes(usuario)) }) }
         item { BotonMenu("👤", "Mi cuenta y contraseña", onClick = { onNavegar(Pantalla.MiCuenta(usuario)) }) }
 
         item { TituloSeccion("Profesionales") }

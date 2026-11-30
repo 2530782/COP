@@ -61,6 +61,36 @@ object UsuarioRepositorio {
         ) > 0
     }
 
+    /**
+     * Pacientes (rol USUARIO) que coinciden con [texto] en usuario, nombre, teléfono o correo.
+     * Sin texto regresa los más recientes. Máximo 30 resultados.
+     */
+    fun buscarPacientes(texto: String): List<UsuarioFila> {
+        val limpio = texto.trim().lowercase()
+
+        if (limpio.isEmpty()) {
+            return BaseDatos.consultar(
+                "SELECT * FROM usuarios WHERE rol = 'USUARIO' ORDER BY creado DESC LIMIT 30"
+            ) { mapear(it) }
+        }
+
+        val patron = "%$limpio%"
+
+        return BaseDatos.consultar(
+            """
+            SELECT * FROM usuarios
+            WHERE rol = 'USUARIO'
+              AND (LOWER(username) LIKE ? OR LOWER(nombre) LIKE ? OR telefono LIKE ? OR LOWER(correo) LIKE ?)
+            ORDER BY nombre
+            LIMIT 30
+            """.trimIndent(),
+            patron,
+            patron,
+            patron,
+            patron
+        ) { mapear(it) }
+    }
+
     /** ¿Otra cuenta (distinta de [username]) ya usa ese correo? */
     fun existeCorreoDeOtro(
         correo: String,

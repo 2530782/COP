@@ -79,6 +79,24 @@ data class CambiarContrasenaRequest(
     val nueva: String
 )
 
+/** GET /pacientes: paciente encontrado por el personal. */
+@Serializable
+data class PacienteDto(
+    val username: String,
+    val nombre: String,
+    val telefono: String = "",
+    val correo: String = "",
+    val activo: Boolean = true
+)
+
+/** POST /pacientes/{username}/contrasena-temporal */
+@Serializable
+data class ContrasenaTemporalResponse(
+    val exito: Boolean = true,
+    val mensaje: String,
+    val contrasenaTemporal: String
+)
+
 /** PUT /cuenta/correo: registrar o cambiar el propio correo (con sesión). */
 @Serializable
 data class ActualizarCorreoRequest(

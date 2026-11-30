@@ -20,6 +20,7 @@ import com.poligono.cop.composeApp.pantallas.PanelProfesionalScreen
 import com.poligono.cop.composeApp.pantallas.PanelUsuarioScreen
 import com.poligono.cop.composeApp.pantallas.PoligonosScreen
 import com.poligono.cop.composeApp.pantallas.MiCuentaScreen
+import com.poligono.cop.composeApp.pantallas.PacientesScreen
 import com.poligono.cop.composeApp.pantallas.RecuperarScreen
 import com.poligono.cop.composeApp.pantallas.RegistroScreen
 import com.poligono.cop.composeApp.pantallas.ReportesScreen
@@ -134,6 +135,8 @@ fun AppNavegacion(
             is Pantalla.Exportar -> ExportarScreen(onRegresar = regresar)
 
             is Pantalla.Reportes -> ReportesScreen(pantalla, onRegresar = regresar)
+
+            is Pantalla.Pacientes -> PacientesScreen(pantalla, onRegresar = regresar)
 
             is Pantalla.MiCuenta -> MiCuentaScreen(
                 usuario = pantalla.usuario,

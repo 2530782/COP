@@ -77,9 +77,11 @@ class AuthService(
         Validaciones.telefono(p.telefono)
         Validaciones.contrasena(p.password)
 
-        if (p.correo.isNotBlank()) {
-            Validaciones.correo(p.correo)
+        // El correo es obligatorio: ahí llega el código si la persona olvida su contraseña
+        if (p.correo.isBlank()) {
+            throw ErrorNegocio(HttpStatusCode.BadRequest, "Escribe tu correo: ahí te llegará el código si olvidas tu contraseña.")
         }
+        Validaciones.correo(p.correo)
 
         if (!p.aceptaPrivacidad) {
             throw ErrorNegocio(HttpStatusCode.BadRequest, "Debes aceptar el aviso de privacidad para crear tu cuenta.")

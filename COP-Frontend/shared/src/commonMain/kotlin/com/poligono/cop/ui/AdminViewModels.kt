@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.poligono.cop.di.Dependencias
 import com.poligono.cop.domain.model.Horario
+import com.poligono.cop.domain.model.Paciente
 import com.poligono.cop.domain.model.Profesional
 import com.poligono.cop.domain.model.Servicio
 import com.poligono.cop.domain.repository.CopRepository
@@ -190,4 +191,64 @@ class HorariosViewModel(
                 .onFailure { err -> _estado.update { it.copy(error = err.message) } }
         }
     }
+}
+
+/** Pacientes: buscar y dar una contraseña temporal a quien la olvidó y no tiene correo. */
+data class PacientesUiState(
+    val buscar: String = "",
+    val pacientes: List<Paciente> = emptyList(),
+    val cargando: Boolean = true,
+    val error: String? = null,
+    /** Paciente al que se le va a dar contraseña temporal (diálogo de confirmación). */
+    val porRestablecer: Paciente? = null,
+    /** Paciente y contraseña temporal recién generada (diálogo para dictarla). */
+    val temporal: Pair<Paciente, String>? = null
+)
+
+class PacientesViewModel(
+    private val repository: CopRepository = Dependencias.repository
+) : ViewModel() {
+
+    private val _estado = MutableStateFlow(PacientesUiState())
+    val estado: StateFlow<PacientesUiState> = _estado.asStateFlow()
+
+    init {
+        buscar()
+    }
+
+    fun onBuscarChange(v: String) = _estado.update { it.copy(buscar = v) }
+
+    fun buscar() {
+        val texto = _estado.value.buscar
+
+        viewModelScope.launch {
+            _estado.update { it.copy(cargando = true, error = null) }
+
+            repository.buscarPacientes(texto)
+                .onSuccess { lista -> _estado.update { it.copy(cargando = false, pacientes = lista) } }
+                .onFailure { error -> _estado.update { it.copy(cargando = false, error = error.message) } }
+        }
+    }
+
+    fun pedirConfirmacion(paciente: Paciente) = _estado.update { it.copy(porRestablecer = paciente) }
+
+    fun cancelarConfirmacion() = _estado.update { it.copy(porRestablecer = null) }
+
+    fun darContrasenaTemporal() {
+        val paciente = _estado.value.porRestablecer ?: return
+
+        viewModelScope.launch {
+            _estado.update { it.copy(porRestablecer = null, cargando = true, error = null) }
+
+            repository.contrasenaTemporal(paciente.username)
+                .onSuccess { temporal ->
+                    _estado.update { it.copy(cargando = false, temporal = paciente to temporal) }
+                }
+                .onFailure { error ->
+                    _estado.update { it.copy(cargando = false, error = error.message) }
+                }
+        }
+    }
+
+    fun cerrarTemporal() = _estado.update { it.copy(temporal = null) }
 }

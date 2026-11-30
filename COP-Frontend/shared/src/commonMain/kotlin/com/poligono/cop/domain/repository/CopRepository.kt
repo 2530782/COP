@@ -5,6 +5,7 @@ import com.poligono.cop.domain.model.Configuracion
 import com.poligono.cop.domain.model.FechaDisponible
 import com.poligono.cop.domain.model.Horario
 import com.poligono.cop.domain.model.Notificacion
+import com.poligono.cop.domain.model.Paciente
 import com.poligono.cop.domain.model.Poligono
 import com.poligono.cop.domain.model.Profesional
 import com.poligono.cop.domain.model.Reporte
@@ -38,6 +39,10 @@ interface CopRepository {
     suspend fun obtenerMiCuenta(): Result<Usuario>
     suspend fun actualizarCorreo(correo: String): Result<Usuario>
     suspend fun cambiarContrasena(actual: String, nueva: String): Result<String>
+
+    // Pacientes sin correo: el personal les da una contraseña temporal
+    suspend fun buscarPacientes(texto: String): Result<List<Paciente>>
+    suspend fun contrasenaTemporal(username: String): Result<String>
 
     /** Usuario de la sesión guardada en el teléfono (para no pedir la contraseña cada vez). */
     fun sesionGuardada(): Usuario?

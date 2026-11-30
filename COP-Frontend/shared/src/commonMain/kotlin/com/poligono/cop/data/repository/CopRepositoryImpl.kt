@@ -3,6 +3,8 @@ package com.poligono.cop.data.repository
 import com.poligono.cop.data.dto.ActualizarCorreoRequest
 import com.poligono.cop.data.dto.CambiarContrasenaRequest
 import com.poligono.cop.data.dto.CambioEstadoRequest
+import com.poligono.cop.data.dto.ContrasenaTemporalResponse
+import com.poligono.cop.data.dto.PacienteDto
 import com.poligono.cop.data.dto.CitaDto
 import com.poligono.cop.data.dto.CitaManualRequest
 import com.poligono.cop.data.dto.CitaRequest
@@ -37,6 +39,7 @@ import com.poligono.cop.domain.model.Configuracion
 import com.poligono.cop.domain.model.FechaDisponible
 import com.poligono.cop.domain.model.Horario
 import com.poligono.cop.domain.model.Notificacion
+import com.poligono.cop.domain.model.Paciente
 import com.poligono.cop.domain.model.Poligono
 import com.poligono.cop.domain.model.Profesional
 import com.poligono.cop.domain.model.Reporte
@@ -128,6 +131,29 @@ class CopRepositoryImpl(private val api: CopApi) : CopRepository {
         peticionSegura {
             val cuerpo: RespuestaOk = leer { api.cambiarContrasena(CambiarContrasenaRequest(actual, nueva)) }
             cuerpo.mensaje
+        }
+
+    // ---------- Pacientes (administrador y personal) ----------
+
+    override suspend fun buscarPacientes(texto: String): Result<List<Paciente>> =
+        peticionSegura {
+            val lista: List<PacienteDto> = leer { api.pacientes(texto.trim()) }
+
+            lista.map { p ->
+                Paciente(
+                    username = p.username,
+                    nombre = p.nombre,
+                    telefono = p.telefono,
+                    correo = p.correo,
+                    activo = p.activo
+                )
+            }
+        }
+
+    override suspend fun contrasenaTemporal(username: String): Result<String> =
+        peticionSegura {
+            val cuerpo: ContrasenaTemporalResponse = leer { api.contrasenaTemporal(username) }
+            cuerpo.contrasenaTemporal
         }
 
     override fun sesionGuardada(): Usuario? {

@@ -30,6 +30,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.poligono.cop.composeApp.componentes.Aviso
 import com.poligono.cop.composeApp.componentes.CampoTexto
 import com.poligono.cop.composeApp.componentes.Cargando
+import com.poligono.cop.composeApp.componentes.DialogoConfirmar
 import com.poligono.cop.composeApp.componentes.MensajeVacio
 import com.poligono.cop.composeApp.componentes.PantallaSimple
 import com.poligono.cop.composeApp.componentes.Selector
@@ -42,6 +43,7 @@ import com.poligono.cop.domain.util.FechasApp
 import com.poligono.cop.plataforma.abrirEnlace
 import com.poligono.cop.ui.CatalogoViewModel
 import com.poligono.cop.ui.HorariosViewModel
+import com.poligono.cop.ui.PacientesViewModel
 import com.poligono.cop.ui.ReportesViewModel
 
 // ---------- Servicios y profesionales (COP-RN-17, COP-RNN-05, COP-RE-01) ----------
@@ -429,5 +431,133 @@ fun ReportesScreen(
                 }
             }
         }
+    }
+}
+
+/**
+ * Pacientes (administrador y personal): buscar a quien olvidó su contraseña y no tiene correo,
+ * y darle una contraseña temporal en persona o por teléfono.
+ */
+@Composable
+fun PacientesScreen(
+    pantalla: Pantalla.Pacientes,
+    onRegresar: () -> Unit
+) {
+    val vm: PacientesViewModel = viewModel(key = "pacientes-${pantalla.visita}") { PacientesViewModel() }
+    val estado by vm.estado.collectAsState()
+
+    PantallaSimple(titulo = "Pacientes", onRegresar = onRegresar) {
+        Text(
+            text = "Si un paciente olvidó su contraseña y no tiene correo registrado, búscalo y dale " +
+                "una contraseña temporal. Antes, confirma que sea la persona (nombre y teléfono).",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+
+        CampoTexto(estado.buscar, vm::onBuscarChange, "Nombre, usuario, teléfono o correo")
+        Button(
+            onClick = vm::buscar,
+            enabled = !estado.cargando,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Buscar")
+        }
+
+        estado.error?.let { Aviso(it, esError = true) }
+
+        if (estado.cargando) {
+            Cargando()
+        } else if (estado.pacientes.isEmpty()) {
+            MensajeVacio("No se encontraron pacientes.")
+        }
+
+        TituloSeccion(if (estado.buscar.isBlank()) "Registrados recientemente" else "Resultados")
+
+        for (p in estado.pacientes) {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = p.nombre,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Usuario: ${p.username}",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    if (p.telefono.isNotBlank()) {
+                        Text(
+                            text = "Teléfono: ${p.telefono}",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    Text(
+                        text = if (p.correo.isNotBlank()) {
+                            "Correo: ${p.correo} (puede recuperar su contraseña por correo)"
+                        } else {
+                            "Sin correo registrado"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (!p.activo) {
+                        Text(
+                            text = "Cuenta desactivada",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                    OutlinedButton(
+                        onClick = { vm.pedirConfirmacion(p) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Dar contraseña temporal")
+                    }
+                }
+            }
+        }
+    }
+
+    estado.porRestablecer?.let { p ->
+        DialogoConfirmar(
+            titulo = "¿Dar contraseña temporal?",
+            texto = "${p.nombre} (${p.username}) ya no podrá entrar con su contraseña anterior. " +
+                "Confirma que estás hablando con esa persona.",
+            textoConfirmar = "Sí, generar",
+            pedirMotivo = false,
+            onConfirmar = { vm.darContrasenaTemporal() },
+            onCancelar = vm::cancelarConfirmacion
+        )
+    }
+
+    estado.temporal?.let { (p, temporal) ->
+        AlertDialog(
+            onDismissRequest = vm::cerrarTemporal,
+            title = { Text("Contraseña temporal") },
+            text = {
+                Column {
+                    Text("Dísela a ${p.nombre}:")
+                    Text(
+                        text = temporal,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(vertical = 12.dp)
+                    )
+                    Text(
+                        text = "Usuario: ${p.username}. Al entrar, que la cambie por una suya en " +
+                            "Mi cuenta y contraseña, y que registre su correo para la próxima vez.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            },
+            confirmButton = {
+                Button(onClick = vm::cerrarTemporal) {
+                    Text("Listo")
+                }
+            }
+        )
     }
 }

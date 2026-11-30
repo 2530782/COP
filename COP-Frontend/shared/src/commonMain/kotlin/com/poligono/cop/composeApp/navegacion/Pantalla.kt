@@ -52,6 +52,9 @@ sealed interface Pantalla {
     data class Exportar(val usuario: Usuario) : Pantalla
     data class Reportes(val usuario: Usuario, val visita: Long = ahoraMillis()) : Pantalla
 
+    /** Pacientes: contraseña temporal para quien la olvidó y no tiene correo (admin y personal). */
+    data class Pacientes(val usuario: Usuario, val visita: Long = ahoraMillis()) : Pantalla
+
     /** Mi cuenta: correo y cambio de contraseña (cualquier rol). */
     data class MiCuenta(val usuario: Usuario, val visita: Long = ahoraMillis()) : Pantalla
 

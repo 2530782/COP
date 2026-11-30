@@ -57,7 +57,12 @@ fun RegistroScreen(
     PantallaSimple(titulo = "Crear cuenta", onRegresar = onRegresar) {
         CampoTexto(estado.nombre, vm::onNombreChange, "Nombre completo")
         CampoTexto(estado.telefono, vm::onTelefonoChange, "Teléfono (10 dígitos)", KeyboardType.Phone)
-        CampoTexto(estado.correo, vm::onCorreoChange, "Correo (opcional)", KeyboardType.Email)
+        CampoTexto(estado.correo, vm::onCorreoChange, "Correo electrónico", KeyboardType.Email)
+        Text(
+            text = "Si olvidas tu contraseña, a este correo te llegará el código para cambiarla.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         CampoTexto(estado.username, vm::onUsernameChange, "Usuario para entrar (sin espacios)")
         CampoTexto(estado.password, vm::onPasswordChange, "Contraseña (6 o más, letras y números)", KeyboardType.Password, esContrasena = true)
         CampoTexto(estado.confirmar, vm::onConfirmarChange, "Repite la contraseña", KeyboardType.Password, esContrasena = true)
