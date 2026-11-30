@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "com.poligono.cop"
-version = "1.0.0"
+version = "1.3.0"
 
 application {
     // Clase que contiene fun main(): el archivo Application.kt se compila como "ApplicationKt"

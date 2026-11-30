@@ -1,10 +1,11 @@
 package com.poligono.cop.data
 
-import com.poligono.cop.models.EstadosCita
+import com.poligono.cop.Configuracion
 import com.poligono.cop.models.Roles
+import com.poligono.cop.models.UsuarioRegistro
 import com.poligono.cop.seguridad.Contrasenas
-import com.poligono.cop.services.Fechas
-import java.time.DayOfWeek
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 
 /**
  * Tablas de la base de datos (SRS 3.5: Usuario, Personal, Profesional, Servicio,
@@ -140,69 +141,176 @@ object Esquema {
         )
     }
 
-    /** Copia los JSON de resources/data a la base. Solo si la base está vacía. */
+    /** Usuarios de prueba de versiones anteriores (ya no se usan en la versión final). */
+    private val CUENTAS_DE_MUESTRA = listOf("ana", "luis", "sofia", "pedro")
+
+    /**
+     * Copia los JSON de resources/data a la base si está vacía y, en cada arranque,
+     * completa lo que falte de la versión final (especialistas, servicios, contraseñas).
+     */
     fun cargarDatosIniciales() {
         if (BaseDatos.entero("SELECT COUNT(*) FROM usuarios") == 0) {
             val json = JsonDataSource()
             val ahora = System.currentTimeMillis()
 
             for (s in json.servicios) {
-                BaseDatos.ejecutar(
-                    "INSERT INTO servicios (id, nombre, descripcion, duracion_minutos, activo) VALUES (?, ?, ?, ?, ?)",
-                    s.id,
-                    s.nombre,
-                    s.descripcion,
-                    s.duracionMinutos,
-                    s.activo
-                )
+                insertarServicio(s.id, s.nombre, s.descripcion, s.duracionMinutos, s.activo)
             }
 
             for (u in json.usuarios) {
-                // Las contraseñas de usuarios.json se guardan CIFRADAS (COP-RC-03)
-                BaseDatos.ejecutar(
-                    """
-                    INSERT INTO usuarios
-                        (username, contrasena_hash, nombre, rol, servicio_id, telefono, correo, activo, acepto_privacidad, creado)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, TRUE, ?)
-                    """.trimIndent(),
-                    u.username.lowercase(),
-                    Contrasenas.cifrar(u.password),
-                    u.nombre,
-                    u.rol,
-                    u.servicioId,
-                    u.telefono,
-                    u.correo,
-                    u.activo,
-                    ahora
-                )
-
-                // Cada profesional atiende de lunes a viernes de 9:00 a 14:00
-                if (u.rol == Roles.PROFESIONAL) {
-                    for (dia in 1..5) {
-                        BaseDatos.insertar(
-                            "INSERT INTO horarios (profesional, dia_semana, hora_inicio, hora_fin) VALUES (?, ?, ?, ?)",
-                            u.username.lowercase(),
-                            dia,
-                            "09:00",
-                            "14:00"
-                        )
-                    }
-                }
+                insertarCuenta(u, ahora)
             }
 
-            // Citas de citas.json (sirven como historial)
+            // Citas de citas.json (en la versión final viene vacío: la agenda empieza limpia)
             for (c in json.citas) {
                 insertarCitaInicial(c.servicioId, c.profesional, c.paciente, c.fecha, c.hora, c.estado, ahora)
             }
-
-            // Algunas citas futuras para la demostración (siempre caen en días hábiles a las 9:00)
-            insertarCitaInicial("FIS", "fisio", "ana", diaHabil(2), "09:00", EstadosCita.PENDIENTE, ahora)
-            insertarCitaInicial("NUT", "nutri", "luis", diaHabil(3), "09:00", EstadosCita.CONFIRMADA, ahora)
-            insertarCitaInicial("PSI", "psico", "sofia", diaHabil(4), "09:00", EstadosCita.PENDIENTE, ahora)
         }
 
         if (BaseDatos.entero("SELECT COUNT(*) FROM poligonos") == 0) {
             cargarPoligonos()
+        }
+
+        // Versión final (1.3): se aplica también a la base que ya existe en Render
+        sincronizarDatosDelCentro()
+        limpiarDatosDeMuestra()
+        aplicarContrasenasDelCentro()
+    }
+
+    /**
+     * Agrega los servicios y las cuentas del Centro de los JSON que todavía no existan
+     * (por ejemplo, los especialistas nuevos). No cambia lo que el administrador ya editó.
+     */
+    fun sincronizarDatosDelCentro() {
+        val json = JsonDataSource()
+        val ahora = System.currentTimeMillis()
+
+        for (s in json.servicios) {
+            if (BaseDatos.entero("SELECT COUNT(*) FROM servicios WHERE id = ?", s.id) == 0) {
+                insertarServicio(s.id, s.nombre, s.descripcion, s.duracionMinutos, s.activo)
+            }
+        }
+
+        for (u in json.usuarios.filter { it.rol != Roles.USUARIO }) {
+            if (BaseDatos.entero("SELECT COUNT(*) FROM usuarios WHERE username = ?", u.username.lowercase()) == 0) {
+                insertarCuenta(u, ahora)
+            }
+        }
+    }
+
+    /**
+     * Borra UNA sola vez los usuarios de prueba (ana, luis, sofia, pedro) con sus citas,
+     * avisos y reportes, y activa Terapia de lenguaje (ya tiene especialista).
+     * La marca queda en la bitácora para que no se repita aunque alguien
+     * se registre después con alguno de esos nombres.
+     */
+    fun limpiarDatosDeMuestra() {
+        val marca = "VERSION FINAL 1.3: datos de muestra eliminados"
+
+        if (yaSeHizo(marca)) {
+            return
+        }
+
+        for (usuario in CUENTAS_DE_MUESTRA) {
+            BaseDatos.ejecutar("DELETE FROM notificaciones WHERE cita_id IN (SELECT id FROM citas WHERE paciente = ?)", usuario)
+            BaseDatos.ejecutar("DELETE FROM notificaciones WHERE username = ?", usuario)
+            BaseDatos.ejecutar("DELETE FROM citas WHERE paciente = ?", usuario)
+            BaseDatos.ejecutar("DELETE FROM reportes WHERE username = ?", usuario)
+            BaseDatos.ejecutar("DELETE FROM usuarios WHERE username = ? AND rol = ?", usuario, Roles.USUARIO)
+        }
+
+        BaseDatos.ejecutar(
+            "UPDATE servicios SET activo = TRUE, descripcion = ? WHERE id = ?",
+            "Apoyo en problemas de habla, lenguaje y comunicación para niñas, niños y adultos.",
+            "TLE"
+        )
+
+        marcarHecho(marca)
+    }
+
+    /**
+     * Pone a las cuentas del Centro (administrador, personal y especialistas de usuarios.json)
+     * la contraseña definida en el servidor. Cada valor se aplica una sola vez:
+     * si en Render se cambia la variable, al reiniciar se vuelve a aplicar.
+     * [contrasenaPorRol] se puede cambiar en las pruebas.
+     */
+    fun aplicarContrasenasDelCentro(
+        contrasenaPorRol: (String) -> String? = { rol -> Configuracion.contrasenaDelCentro(rol) }
+    ) {
+        for (cuenta in JsonDataSource().usuarios.filter { it.rol != Roles.USUARIO }) {
+            val contrasena = contrasenaPorRol(cuenta.rol) ?: continue
+            val username = cuenta.username.lowercase()
+
+            // La marca guarda una huella de la contraseña, nunca la contraseña
+            val marca = "CONTRASENA $username ${huella(contrasena)}"
+
+            if (yaSeHizo(marca)) {
+                continue
+            }
+
+            BaseDatos.ejecutar(
+                "UPDATE usuarios SET contrasena_hash = ?, intentos_fallidos = 0, bloqueado_hasta = 0 WHERE username = ?",
+                Contrasenas.cifrar(contrasena),
+                username
+            )
+
+            marcarHecho(marca)
+        }
+    }
+
+    private fun insertarServicio(
+        id: String,
+        nombre: String,
+        descripcion: String,
+        duracionMinutos: Int,
+        activo: Boolean
+    ) {
+        BaseDatos.ejecutar(
+            "INSERT INTO servicios (id, nombre, descripcion, duracion_minutos, activo) VALUES (?, ?, ?, ?, ?)",
+            id,
+            nombre,
+            descripcion,
+            duracionMinutos,
+            activo
+        )
+    }
+
+    /** Inserta una cuenta de usuarios.json con su contraseña CIFRADA (COP-RC-03). */
+    private fun insertarCuenta(
+        u: UsuarioRegistro,
+        ahora: Long
+    ) {
+        // En el servidor se usa la contraseña de la variable de entorno; en la PC, la del JSON
+        val contrasena = Configuracion.contrasenaDelCentro(u.rol) ?: u.password
+
+        BaseDatos.ejecutar(
+            """
+            INSERT INTO usuarios
+                (username, contrasena_hash, nombre, rol, servicio_id, telefono, correo, activo, acepto_privacidad, creado)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, TRUE, ?)
+            """.trimIndent(),
+            u.username.lowercase(),
+            Contrasenas.cifrar(contrasena),
+            u.nombre,
+            u.rol,
+            u.servicioId,
+            u.telefono,
+            u.correo,
+            u.activo,
+            ahora
+        )
+
+        // Cada profesional atiende de lunes a viernes de 9:00 a 14:00 (el Centro lo puede cambiar)
+        if (u.rol == Roles.PROFESIONAL) {
+            for (dia in 1..5) {
+                BaseDatos.insertar(
+                    "INSERT INTO horarios (profesional, dia_semana, hora_inicio, hora_fin) VALUES (?, ?, ?, ?)",
+                    u.username.lowercase(),
+                    dia,
+                    "09:00",
+                    "14:00"
+                )
+            }
         }
     }
 
@@ -233,20 +341,29 @@ object Esquema {
         )
     }
 
-    /** El n-ésimo día hábil (lunes a viernes) a partir de mañana, como "AAAA-MM-DD". */
-    private fun diaHabil(n: Int): String {
-        var fecha = Fechas.hoy()
-        var cuenta = 0
+    // ----- Marcas de tareas que se hacen una sola vez (se guardan en la bitácora) -----
 
-        while (cuenta < n) {
-            fecha = fecha.plusDays(1)
+    private fun yaSeHizo(marca: String): Boolean {
+        return BaseDatos.entero("SELECT COUNT(*) FROM bitacora WHERE nivel = ? AND mensaje = ?", "SISTEMA", marca) > 0
+    }
 
-            if (fecha.dayOfWeek != DayOfWeek.SATURDAY && fecha.dayOfWeek != DayOfWeek.SUNDAY) {
-                cuenta++
-            }
-        }
+    private fun marcarHecho(marca: String) {
+        BaseDatos.insertar(
+            "INSERT INTO bitacora (nivel, mensaje, creado) VALUES (?, ?, ?)",
+            "SISTEMA",
+            marca,
+            System.currentTimeMillis()
+        )
+    }
 
-        return fecha.toString()
+    /** Huella HMAC-SHA256 (con la clave del servidor) para saber si una contraseña ya se aplicó. */
+    private fun huella(texto: String): String {
+        val mac = Mac.getInstance("HmacSHA256")
+        mac.init(SecretKeySpec(Configuracion.secretoJwt.toByteArray(Charsets.UTF_8), "HmacSHA256"))
+
+        return mac.doFinal(texto.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+            .take(32)
     }
 
     /**

@@ -26,7 +26,7 @@ Para correr las pruebas: `./gradlew test` (cada prueba usa su propia base en mem
 | Solo consultas | Agendar, cancelar, reprogramar, confirmar, rechazar, atendida/inasistencia, cita manual, horarios, avisos, polígonos (GPS), exportar PDF/CSV, reportes |
 
 `POST /login` responde igual que antes (`exito`, `mensaje`, `usuario`) y ahora agrega `token`.
-Las cuentas de prueba siguen siendo las mismas.
+En la versión final (1.3) ya no hay pacientes ni citas de prueba (ver sección 4).
 
 **Base de datos local:** queda en `COP-Backend/datos/cop.mv.db`. Si borras la carpeta `datos`, al reiniciar se vuelven a cargar los JSON.
 
@@ -186,17 +186,30 @@ val usuarios: List<UsuarioRegistro> = leer("data/usuarios.json")
 
 ---
 
-## 4. Cuentas de prueba (`usuarios.json`)
+## 4. Cuentas del Centro (`usuarios.json`)
 
-| Usuario | Contraseña | Rol | Vista que abre |
+| Usuario | Rol | Servicio | Vista que abre |
 |---|---|---|---|
-| `admin` | `1234` | ADMINISTRADOR | Panel de administrador |
-| `personal` | `personal123` | PERSONAL | Agenda completa del Centro |
-| `fisio` / `nutri` / `psico` | `fisio123` / `nutri123` / `psico123` | PROFESIONAL | Su propia agenda |
-| `ana` / `luis` / `sofia` | `ana123` / `luis123` / `sofia123` | USUARIO | Sus citas y los servicios |
-| `pedro` | `pedro123` | USUARIO (desactivado) | No entra: muestra “cuenta desactivada” |
+| `admin` | ADMINISTRADOR | — | Panel de administrador |
+| `personal` | PERSONAL | — | Agenda completa del Centro |
+| `fisio`, `fisio2` | PROFESIONAL | Fisioterapia | Su propia agenda |
+| `nutri`, `nutri2` | PROFESIONAL | Nutrición | Su propia agenda |
+| `psico`, `psico2` | PROFESIONAL | Psicología | Su propia agenda |
+| `lenguaje` | PROFESIONAL | Terapia de lenguaje | Su propia agenda |
 
-Los usuarios nuevos se crean desde la app (registro, o el administrador para profesionales); no se toca código (COP-RE-01). Si editas `usuarios.json`, borra la carpeta `datos/` para que se vuelva a cargar.
+Los **pacientes** (rol USUARIO) se registran desde la app; ya no hay pacientes ni citas de prueba (`citas.json` está vacío).
+
+**Contraseñas**
+- En la PC se usan las de `usuarios.json`: `Admin2026!`, `Personal2026!` y `Especialista2026!`.
+- En el servidor se usan las variables de entorno `CONTRASENA_ADMINISTRADOR`, `CONTRASENA_PERSONAL` y `CONTRASENA_PROFESIONALES` (no se guardan en GitHub). Cada valor se aplica **una sola vez**; si cambias la variable y reinicias, se aplica la nueva (así se restablece la del administrador).
+- La recuperación con código **no** muestra el código para cuentas del Centro: el administrador cambia la contraseña de los especialistas desde la app.
+
+**Al arrancar** (`Esquema.cargarDatosIniciales`):
+1. Si la base está vacía, copia los JSON.
+2. Agrega los servicios y cuentas del Centro que falten (por ejemplo, los especialistas nuevos en una base que ya existía).
+3. Una sola vez, borra los pacientes de prueba de versiones anteriores (`ana`, `luis`, `sofia`, `pedro`) con sus citas y avisos, y activa Terapia de lenguaje.
+
+Los usuarios nuevos se crean desde la app (registro, o el administrador para profesionales); no se toca código (COP-RE-01). Si editas `usuarios.json` en la PC, borra la carpeta `datos/` para que se vuelva a cargar.
 
 ---
 
@@ -206,18 +219,18 @@ Los usuarios nuevos se crean desde la app (registro, o el administrador para pro
 POST http://localhost:8080/login
 Content-Type: application/json
 
-{"username": "ana", "password": "ana123"}
+{"username": "fisio", "password": "Especialista2026!"}
 ```
 Respuesta:
 ```json
 {
     "exito": true,
-    "mensaje": "Bienvenido, Ana López",
+    "mensaje": "Bienvenido, Lic. Carlos Ortiz",
     "usuario": {
-        "username": "ana",
-        "nombre": "Ana López",
-        "rol": "USUARIO",
-        "servicioId": null,
+        "username": "fisio",
+        "nombre": "Lic. Carlos Ortiz",
+        "rol": "PROFESIONAL",
+        "servicioId": "FIS",
         "telefono": "",
         "correo": ""
     },

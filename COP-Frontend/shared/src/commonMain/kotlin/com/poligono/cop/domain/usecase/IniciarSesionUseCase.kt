@@ -11,7 +11,7 @@ import com.poligono.cop.domain.repository.CopRepository
 class IniciarSesionUseCase(private val repository: CopRepository) {
 
     // "operator fun invoke" permite llamar al caso de uso como si fuera una función:
-    //   iniciarSesion("ana", "ana123")
+    //   iniciarSesion("maria", "MiClave2026!")
     suspend operator fun invoke(username: String, password: String): Result<Usuario> {
         val usuarioLimpio = username.trim()
 

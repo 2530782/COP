@@ -13,6 +13,7 @@ compila el `Dockerfile`, da HTTPS y un dominio público `https://<nombre>.onrend
 | Escuchar en el puerto que asigna Render | `Configuracion.kt` lee la variable `PORT` (en la PC usa 8080) |
 | Guardar los datos aunque el servidor se reinicie | `BaseDatos.kt` usa PostgreSQL si existe `DATABASE_URL`; si no, H2 en archivo |
 | Clave secreta del token JWT | Variable `JWT_SECRETO` (Render la genera sola con `render.yaml`) |
+| Contraseñas del administrador, personal y especialistas fuera de GitHub | Variables `CONTRASENA_ADMINISTRADOR`, `CONTRASENA_PERSONAL` y `CONTRASENA_PROFESIONALES` (`Configuracion.kt`) |
 | Compilar y correr la JVM (Java 21) | `Dockerfile` en dos etapas (compila con Gradle, ejecuta con JRE) |
 | Aguantar que el plan gratis "despierte" (≈ 1 min) | En la app, `ApiClient.kt` espera hasta 60 s |
 
@@ -41,12 +42,33 @@ compila el `Dockerfile`, da HTTPS y un dominio público `https://<nombre>.onrend
 POST https://cop-backend.onrender.com/login
 Content-Type: application/json
 
-{"username": "ana", "password": "ana123"}
+{"username": "admin", "password": "<la de CONTRASENA_ADMINISTRADOR>"}
 ```
 
 **Sin Blueprint (manual):** New → Web Service → repositorio → Language **Docker**,
-Root Directory `COP-Backend`, Instance type **Free**; en Environment agregar `JWT_SECRETO` (cualquier texto largo)
+Root Directory `COP-Backend`, Instance type **Free**; en Environment agregar `JWT_SECRETO` (cualquier texto largo),
+`CONTRASENA_ADMINISTRADOR`, `CONTRASENA_PERSONAL`, `CONTRASENA_PROFESIONALES`
 y, si se creó una base PostgreSQL, `DATABASE_URL` = su *Internal Database URL*.
+
+## 3.1 Versión final (1.3): contraseñas y datos
+
+1. En el servicio `cop-backend` → **Environment** → **Add Environment Variable**, agregar:
+
+   | Key | Value (ejemplo: elige las tuyas) |
+   |---|---|
+   | `CONTRASENA_ADMINISTRADOR` | una contraseña segura para `admin` |
+   | `CONTRASENA_PERSONAL` | una para `personal` |
+   | `CONTRASENA_PROFESIONALES` | la inicial de los 7 especialistas |
+
+   Dar **Save, rebuild, and deploy**. No escribas estos valores en el repositorio.
+2. Al arrancar, el backend (`Esquema.cargarDatosIniciales`):
+   - agrega a los especialistas nuevos (`fisio2`, `nutri2`, `psico2`, `lenguaje`) con horario L–V 9:00–14:00;
+   - borra **una sola vez** los pacientes de prueba (`ana`, `luis`, `sofia`, `pedro`) con sus citas y avisos;
+   - activa Terapia de lenguaje;
+   - aplica las contraseñas de las variables (una vez por valor).
+3. **¿Se olvidó la contraseña del administrador?** Cambia `CONTRASENA_ADMINISTRADOR` en Environment y guarda:
+   al reiniciar se aplica la nueva. Las de los especialistas las cambia el administrador desde la app.
+4. Si una variable no existe, esa cuenta conserva la contraseña que ya tenía en la base.
 
 ## 4. Conectar la app
 
@@ -66,10 +88,10 @@ y la app funciona en un celular físico con datos móviles.
   (la app espera 60 s). **Antes de la revisión abre la URL en el navegador** para despertarlo.
 - **La base PostgreSQL gratis de Render vence a los 30 días** de creada. Créala cerca de la
   presentación (2–7 de diciembre) o vuelve a crearla; al arrancar, el backend crea las tablas y
-  carga los datos de prueba solo (`Esquema.kt`).
+  carga las cuentas del Centro solo (`Esquema.kt`), con las contraseñas de las variables de entorno.
 - Cada `git push` a `main` vuelve a compilar y desplegar automáticamente.
-- Las contraseñas se guardan cifradas (PBKDF2, `Contrasenas.kt`), aunque los JSON de datos iniciales
-  del repositorio tengan las contraseñas de prueba.
+- Las contraseñas se guardan cifradas (PBKDF2, `Contrasenas.kt`), y en Render se reemplazan por las de las
+  variables de entorno, así las de `usuarios.json` (públicas en GitHub) no sirven en el servidor.
 
 ## 6. Entrar al servidor de Render por SSH
 

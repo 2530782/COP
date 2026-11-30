@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
  * que los DTOs del frontend (COP-Frontend/shared/.../data/dto/LoginDto.kt).
  */
 
-/** JSON que llega en POST /login  ->  {"username":"ana","password":"ana123"} */
+/** JSON que llega en POST /login  ->  {"username":"maria","password":"MiClave2026!"} */
 @Serializable
 data class LoginRequest(
     val username: String,

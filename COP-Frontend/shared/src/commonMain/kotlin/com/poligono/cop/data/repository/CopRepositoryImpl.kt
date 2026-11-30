@@ -87,8 +87,9 @@ class CopRepositoryImpl(private val api: CopApi) : CopRepository {
             val cuerpo: RecuperarResponse = leer { api.recuperar(RecuperarRequest(username.trim())) }
             val codigo = cuerpo.codigoDemo
 
+            // Mientras el Centro no tenga servicio de correo, el código se muestra en pantalla (solo a pacientes)
             if (codigo != null) {
-                "${cuerpo.mensaje}\n\nModo demostración: tu código es $codigo"
+                "Tu código de verificación es: $codigo\n\nEscríbelo en «Código de 6 dígitos» junto con tu contraseña nueva. Vence en 15 minutos."
             } else {
                 cuerpo.mensaje
             }

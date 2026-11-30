@@ -1,5 +1,6 @@
 package com.poligono.cop
 
+import com.poligono.cop.models.Roles
 import java.time.ZoneId
 
 /**
@@ -35,6 +36,24 @@ object Configuracion {
 
     // Sin servicio de correo todavía: en modo demo el código de recuperación se regresa en la respuesta
     val modoDemo: Boolean = (System.getenv("MODO_DEMO") ?: "true").lowercase() == "true"
+
+    // Contraseñas de las cuentas del Centro en el servidor. Se ponen en Render (Environment)
+    // para que NO queden públicas en GitHub. Si cambias una y reinicias, se aplica de nuevo:
+    // así también se puede restablecer la contraseña del administrador o del personal.
+    // En la PC, si no existen, se usan las de resources/data/usuarios.json.
+    val contrasenaAdministrador: String? = variable("CONTRASENA_ADMINISTRADOR")
+    val contrasenaPersonal: String? = variable("CONTRASENA_PERSONAL")
+    val contrasenaProfesionales: String? = variable("CONTRASENA_PROFESIONALES")
+
+    /** Contraseña definida en el servidor para un rol del Centro (null = usar la de usuarios.json). */
+    fun contrasenaDelCentro(rol: String): String? = when (rol) {
+        Roles.ADMINISTRADOR -> contrasenaAdministrador
+        Roles.PERSONAL -> contrasenaPersonal
+        Roles.PROFESIONAL -> contrasenaProfesionales
+        else -> null
+    }
+
+    private fun variable(nombre: String): String? = System.getenv(nombre)?.takeIf { it.isNotBlank() }
 
     // Contacto que la app muestra en Ayuda (COP-RS-07)
     val telefonoCentro: String = System.getenv("TELEFONO_CENTRO") ?: "775 755 8450 ext. 1135"

@@ -13,7 +13,7 @@ import kotlinx.serialization.Serializable
  * (COP-Backend/src/main/kotlin/com/poligono/cop/models), si no, el JSON no "embona".
  */
 
-/** Lo que el frontend MANDA al hacer POST /login  ->  {"username":"ana","password":"ana123"} */
+/** Lo que el frontend MANDA al hacer POST /login  ->  {"username":"maria","password":"MiClave2026!"} */
 @Serializable
 data class LoginRequest(
     val username: String,

@@ -52,7 +52,7 @@ Pruebas del GPS: `shared/src/commonTest/.../UbicacionTest.kt`.
    ```
    Debe responder `8080`. Así el `127.0.0.1:8080` del emulador llega al backend de tu PC.
 5. Presiona ▶ Run.
-6. Entra con una cuenta de prueba, por ejemplo `ana` / `ana123`.
+6. Crea una cuenta de paciente con **Crear cuenta**, o entra con una cuenta del Centro (por ejemplo `fisio` / `Especialista2026!` en la base local; ver `README.md` de la raíz).
 
 **Si usas un celular físico** en lugar del emulador: cambia la dirección en
 `shared/src/androidMain/kotlin/com/poligono/cop/data/remote/UrlServidor.android.kt`
@@ -121,14 +121,14 @@ Las carpetas `composeApp`, `data`, `domain` y `ui` dentro de `commonMain` siguen
 
 ## 3. El viaje de un login, paso a paso
 
-Ejemplo: Ana escribe `ana` / `ana123` y presiona **Entrar**.
+Ejemplo: María (paciente) escribe `maria` / `MiClave2026!` y presiona **Entrar**.
 
 ```
 LoginScreen ──entrar()──▶ LoginViewModel ──▶ IniciarSesionUseCase ──▶ CopRepositoryImpl ──▶ CopApi
    (composeApp)              (ui)                (domain)                  (data)            (data/remote)
                                                                                                │
                                                                      POST http://10.0.2.2:8080/login
-                                                                     {"username":"ana","password":"ana123"}
+                                                                     {"username":"maria","password":"MiClave2026!"}
                                                                                                ▼
                                                                                         COP-Backend (Ktor Server)
                                                                                                │

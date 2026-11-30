@@ -1,6 +1,7 @@
 package com.poligono.cop.rutas
 
 import com.poligono.cop.Configuracion
+import com.poligono.cop.data.UsuarioRepositorio
 import com.poligono.cop.models.LoginRequest
 import com.poligono.cop.models.LoginResponse
 import com.poligono.cop.models.RecuperarRequest
@@ -8,6 +9,7 @@ import com.poligono.cop.models.RecuperarResponse
 import com.poligono.cop.models.RegistroRequest
 import com.poligono.cop.models.RespuestaOk
 import com.poligono.cop.models.RestablecerRequest
+import com.poligono.cop.models.Roles
 import com.poligono.cop.seguridad.Tokens
 import com.poligono.cop.services.AuthService
 import com.poligono.cop.services.ResultadoLogin
@@ -92,13 +94,20 @@ fun Route.rutasAuth(auth: AuthService) {
         val peticion = call.receive<RecuperarRequest>()
         val codigo = auth.generarCodigo(peticion.username)
 
+        // Las cuentas del Centro (administrador, personal y especialistas) NUNCA reciben el código
+        // en la respuesta: así nadie puede cambiarles la contraseña solo con saber su usuario.
+        // El administrador cambia la de los especialistas desde la app, y la suya en Render.
+        val cuenta = UsuarioRepositorio.buscar(peticion.username)
+        val esCuentaDelCentro = cuenta != null && cuenta.rol != Roles.USUARIO
+
         // No se revela si el usuario existe o no
         call.respond(
             RecuperarResponse(
                 exito = true,
-                mensaje = "Si la cuenta existe, se generó un código de 6 dígitos válido por 15 minutos.",
-                // Mientras no haya servicio de correo, en modo demo el código se regresa aquí
-                codigoDemo = if (Configuracion.modoDemo) codigo else null
+                mensaje = "Si la cuenta existe, se generó un código de 6 dígitos válido por 15 minutos. " +
+                    "Si trabajas en el Centro, pide al administrador que cambie tu contraseña.",
+                // Mientras no haya servicio de correo, en modo demo el código se regresa aquí (solo a pacientes)
+                codigoDemo = if (Configuracion.modoDemo && !esCuentaDelCentro) codigo else null
             )
         )
     }

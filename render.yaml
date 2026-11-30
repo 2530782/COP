@@ -20,6 +20,15 @@ services:
         fromDatabase:
           name: cop-db
           property: connectionString
+      # Contraseñas de las cuentas del Centro. NO se escriben aquí (el repositorio es público):
+      # Render las pide al crear el Blueprint, o se ponen en el servicio -> Environment.
+      # Si después cambias una y guardas, al reiniciar se aplica la nueva.
+      - key: CONTRASENA_ADMINISTRADOR
+        sync: false
+      - key: CONTRASENA_PERSONAL
+        sync: false
+      - key: CONTRASENA_PROFESIONALES
+        sync: false
 
 databases:
   - name: cop-db

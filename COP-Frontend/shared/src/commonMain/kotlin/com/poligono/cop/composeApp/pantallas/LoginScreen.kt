@@ -1,8 +1,6 @@
 package com.poligono.cop.composeApp.pantallas
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -52,14 +50,6 @@ import com.poligono.cop.domain.biometria.AccesoBiometrico
 import com.poligono.cop.domain.model.Usuario
 import com.poligono.cop.ui.LoginViewModel
 import com.poligono.cop.plataforma.nombreDispositivo
-
-/** Cuentas de prueba que existen en usuarios.json del backend (para la demostración). */
-private val cuentasDePrueba = listOf(
-    "admin" to "Administrador",
-    "personal" to "Personal encargado",
-    "fisio" to "Profesional (Fisioterapia)",
-    "ana" to "Usuario (paciente)"
-)
 
 /**
  * Pantalla de inicio de sesión.
@@ -153,10 +143,10 @@ fun LoginScreen(
                     Spacer(Modifier.height(12.dp))
                 }
 
-                // ---------- Etiqueta de plataforma (prueba de despliegue) ----------
+                // ---------- Versión de la app y plataforma donde corre ----------
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    text = "Versión 1.2 · Ejecutando en: ${nombreDispositivo()}",
+                    text = "Versión 1.3 · Ejecutando en: ${nombreDispositivo()}",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier
@@ -330,39 +320,6 @@ fun LoginScreen(
                 TextButton(onClick = onAyuda) {
                     Text("Ayuda y contacto")
                 }
-
-                Spacer(Modifier.height(24.dp))
-
-                // ---------- Ayuda para la demostración ----------
-                Text(
-                    text = "Cuentas de prueba (toca una para usarla)",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(8.dp))
-                cuentasDePrueba.forEach { (usuario, rol) ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(MaterialTheme.shapes.small)
-                            .clickable(enabled = !estado.cargando) {
-                                viewModel.onUsernameChange(usuario)
-                                viewModel.onPasswordChange("")
-                            }
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(usuario, fontWeight = FontWeight.SemiBold)
-                        Text(rol, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = "La contraseña de cada cuenta es el usuario + 123 (ej. ana123).",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
             }
         }
     }

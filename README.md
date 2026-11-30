@@ -41,12 +41,22 @@ Las dos partes se conectan por **tres** cosas que deben coincidir:
 2. **Frontend**: abre `COP-Frontend` en Android Studio y ejecuta `androidApp` en el emulador o en el celular.
 3. Inicia sesión (o crea una cuenta nueva desde la app):
 
-| Usuario | Contraseña | Rol |
+La versión final (1.3) ya **no trae pacientes ni citas de prueba**: los pacientes crean su cuenta desde la app (*Crear cuenta*).
+Cuentas del Centro:
+
+| Usuario | Nombre | Rol |
 |---|---|---|
-| `admin` | `1234` | Administrador |
-| `personal` | `personal123` | Personal encargado |
-| `fisio` / `nutri` / `psico` | `fisio123` / `nutri123` / `psico123` | Profesional |
-| `ana` / `luis` / `sofia` | `ana123` / `luis123` / `sofia123` | Usuario (paciente) |
+| `admin` | Administración del Centro | Administrador |
+| `personal` | Martha Ramírez | Personal encargado |
+| `fisio` / `fisio2` | Lic. Carlos Ortiz / Lic. Mariana Cruz | Profesional · Fisioterapia |
+| `nutri` / `nutri2` | Lic. Diana Flores / Lic. Ricardo Pérez | Profesional · Nutrición |
+| `psico` / `psico2` | Psic. Jorge Medina / Psic. Alejandra Ruiz | Profesional · Psicología |
+| `lenguaje` | Lic. Patricia Gómez | Profesional · Terapia de lenguaje |
+
+Contraseñas:
+- **En tu PC** (base local): `Admin2026!` (admin), `Personal2026!` (personal) y `Especialista2026!` (especialistas), las de `COP-Backend/src/main/resources/data/usuarios.json`.
+- **En Render**: las que pongas en las variables `CONTRASENA_ADMINISTRADOR`, `CONTRASENA_PERSONAL` y `CONTRASENA_PROFESIONALES` (servicio → *Environment*). No se escriben en GitHub. Ver `COP-Backend/DESPLIEGUE-RENDER.md`.
+- El administrador puede cambiar la contraseña de cada especialista desde la app (*Profesionales* → editar). Los nombres de los especialistas también se cambian ahí.
 
 Para entrar con **huella**: inicia sesión una vez con "Recordar para entrar con huella" marcado.
 

@@ -86,7 +86,7 @@ class CopApi(
 
     // ---------- Citas ----------
 
-    /** Ejemplo de URL final: http://10.0.2.2:8080/citas?paciente=ana */
+    /** Ejemplo de URL final: http://10.0.2.2:8080/citas?paciente=maria */
     suspend fun citas(paciente: String?, profesional: String?): HttpResponse =
         client.get("$baseUrl/citas") {
             conToken()

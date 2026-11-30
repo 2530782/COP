@@ -113,7 +113,7 @@ o `LLAVE_SSH=/ruta/llave bash despliegue-ssh/desplegar.sh ...`.
   POST http://20.120.33.45:8080/login
   Content-Type: application/json
 
-  {"username": "ana", "password": "ana123"}
+  {"username": "admin", "password": "Admin2026!"}
   ```
 
 ## 6. Conectar la app
@@ -154,7 +154,7 @@ scp azureuser@20.120.33.45:/var/lib/cop-backend/datos/cop.mv.db .
 
 En el servidor se usa **H2 en archivo** (`/var/lib/cop-backend/datos/cop.mv.db`), el mismo modo que en la PC:
 los datos **no se pierden** al reiniciar o volver a desplegar, porque `instalar-en-servidor.sh` solo reemplaza
-`/opt/cop-backend`. La primera vez el backend crea las tablas y carga los datos de prueba (`Esquema.kt`).
+`/opt/cop-backend`. La primera vez el backend crea las tablas y carga las cuentas del Centro (`Esquema.kt`).
 
 Para usar PostgreSQL en el mismo servidor: `sudo apt install postgresql`, crear la base y agregar en
 `/etc/cop-backend.env` la línea `DATABASE_URL=postgresql://usuario:clave@localhost:5432/cop`

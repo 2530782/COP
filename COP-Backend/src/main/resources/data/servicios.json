@@ -23,8 +23,8 @@
   {
     "id": "TLE",
     "nombre": "Terapia de lenguaje",
-    "descripcion": "Apoyo en problemas de habla y comunicación. Próximamente.",
+    "descripcion": "Apoyo en problemas de habla, lenguaje y comunicación para niñas, niños y adultos.",
     "duracionMinutos": 45,
-    "activo": false
+    "activo": true
   }
 ]
