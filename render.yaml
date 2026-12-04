@@ -34,6 +34,9 @@ services:
         sync: false
       - key: CORREO_REMITENTE
         sync: false
+      # Integración con BTP: la misma clave se pone en BTP (Cop__ClaveIntegracion)
+      - key: CLAVE_INTEGRACION_BTP
+        sync: false
 
 databases:
   - name: cop-db

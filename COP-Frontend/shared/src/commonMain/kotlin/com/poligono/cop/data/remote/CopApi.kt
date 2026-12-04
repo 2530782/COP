@@ -84,6 +84,11 @@ class CopApi(
             json(request)
         }
 
+    // ---------- Entrevistas de trabajo (vienen de BTP) ----------
+
+    suspend fun entrevistas(): HttpResponse =
+        client.get("$baseUrl/entrevistas") { conToken() }
+
     // ---------- Pacientes (administrador y personal) ----------
 
     suspend fun pacientes(buscar: String): HttpResponse =

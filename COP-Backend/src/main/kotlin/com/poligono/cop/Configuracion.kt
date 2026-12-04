@@ -60,6 +60,10 @@ object Configuracion {
     val correoRemitente: String? = variable("CORREO_REMITENTE")
     val nombreRemitente: String = variable("NOMBRE_REMITENTE") ?: "Centro de Desarrollo Comunitario Polígono Guadalupe"
 
+    // Integración con BTP: clave que BTP manda en "X-Clave-Integracion" (la misma se pone en BTP).
+    // Sin ella, la integración está apagada. Es "var" solo para que las pruebas puedan ponerla.
+    var claveIntegracionBtp: String? = variable("CLAVE_INTEGRACION_BTP")
+
     private fun variable(nombre: String): String? = System.getenv(nombre)?.takeIf { it.isNotBlank() }
 
     // Contacto que la app muestra en Ayuda (COP-RS-07)

@@ -97,6 +97,35 @@ Cómo funciona la recuperación:
 - Paciente sin correo → mientras `MODO_DEMO` no sea `false`, el código se muestra en pantalla.
 - Cualquier persona con sesión puede cambiar su contraseña en **Mi cuenta y contraseña**.
 
+## 3.3 Integración con BTP: entrevistas de trabajo
+
+Cuando una empresa agenda una entrevista en **BTP (Bolsa de Trabajo Polígono)** y el candidato dio
+permiso, BTP la envía a COP y el candidato la ve en la app (**Entrevistas de trabajo**, solo lectura).
+La entrevista se agenda, cambia, confirma y cancela **solo en BTP**. El administrador, el personal y
+los especialistas de COP **no la ven**: es un asunto entre la empresa y el candidato.
+
+| Ruta | Quién | Qué hace |
+|---|---|---|
+| `PUT /integracion/btp/entrevistas/{id}` | BTP (encabezado `X-Clave-Integracion`) | Crea o actualiza la entrevista |
+| `DELETE /integracion/btp/entrevistas/{id}` | BTP | La borra (cancelada o sin permiso). Siempre 204 |
+| `GET /entrevistas` | Paciente con sesión | Sus entrevistas, por el **mismo correo** de su cuenta de BTP |
+
+Configuración:
+1. Inventa una clave larga (40 letras y números al azar).
+2. Render → `cop-backend` → **Environment** → `CLAVE_INTEGRACION_BTP` = esa clave.
+3. En BTP (Render) la misma clave en `Cop__ClaveIntegracion`.
+
+Respuestas: sin la variable → 503; clave incorrecta → 401; fecha, hora, modalidad o estado inválidos → 400.
+Los enlaces que no son `http(s)` se guardan vacíos. La bitácora solo registra el id y el estado (sin datos personales).
+
+Prueba rápida con curl (cambia LA-CLAVE):
+
+```bash
+curl -X PUT https://cop-backend-30vg.onrender.com/integracion/btp/entrevistas/1 \
+  -H "X-Clave-Integracion: LA-CLAVE" -H "Content-Type: application/json" \
+  -d '{"correoCandidato":"correo@del.paciente","empresa":"Barbería El Patrón","puesto":"Barbero(a)","fecha":"2026-12-11","hora":"10:30","duracionMinutos":30,"modalidad":"Presencial","lugar":"Calle Ejemplo 123, Tulancingo","estado":"Programada","urlBtp":""}'
+```
+
 ## 4. Conectar la app
 
 En `COP-Frontend/shared/src/androidMain/kotlin/com/poligono/cop/data/remote/UrlServidor.android.kt`:

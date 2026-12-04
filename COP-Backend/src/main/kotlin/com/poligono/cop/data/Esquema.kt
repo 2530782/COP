@@ -128,6 +128,29 @@ object Esquema {
             """.trimIndent()
         )
 
+        // Integración con BTP: entrevistas de trabajo (solo las ve el propio candidato)
+        BaseDatos.ejecutar(
+            """
+            CREATE TABLE IF NOT EXISTS entrevistas_btp (
+                id_btp INTEGER PRIMARY KEY,
+                correo_candidato VARCHAR(150) NOT NULL,
+                empresa VARCHAR(150) NOT NULL,
+                puesto VARCHAR(150) NOT NULL,
+                fecha VARCHAR(10) NOT NULL,
+                hora VARCHAR(5) NOT NULL,
+                duracion_minutos INTEGER NOT NULL DEFAULT 30,
+                modalidad VARCHAR(20) NOT NULL,
+                lugar VARCHAR(250) NOT NULL DEFAULT '',
+                enlace VARCHAR(400) NOT NULL DEFAULT '',
+                notas VARCHAR(500) NOT NULL DEFAULT '',
+                estado VARCHAR(20) NOT NULL,
+                url_btp VARCHAR(400) NOT NULL DEFAULT '',
+                recibida BIGINT NOT NULL
+            )
+            """.trimIndent()
+        )
+        BaseDatos.ejecutar("CREATE INDEX IF NOT EXISTS idx_entrevistas_correo ON entrevistas_btp (correo_candidato)")
+
         // COP-RS-06: bitácora de errores y eventos relevantes
         BaseDatos.ejecutar(
             """

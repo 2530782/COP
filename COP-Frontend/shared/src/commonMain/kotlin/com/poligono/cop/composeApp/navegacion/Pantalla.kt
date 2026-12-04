@@ -55,6 +55,9 @@ sealed interface Pantalla {
     /** Pacientes: contraseña temporal para quien la olvidó y no tiene correo (admin y personal). */
     data class Pacientes(val usuario: Usuario, val visita: Long = ahoraMillis()) : Pantalla
 
+    /** Entrevistas de trabajo que una empresa agendó en BTP (solo lectura, solo el candidato). */
+    data class Entrevistas(val usuario: Usuario, val visita: Long = ahoraMillis()) : Pantalla
+
     /** Mi cuenta: correo y cambio de contraseña (cualquier rol). */
     data class MiCuenta(val usuario: Usuario, val visita: Long = ahoraMillis()) : Pantalla
 

@@ -1,6 +1,7 @@
 package com.poligono.cop.data.local
 
 import com.poligono.cop.domain.model.Cita
+import com.poligono.cop.domain.model.Entrevista
 import com.poligono.cop.domain.model.Notificacion
 import com.poligono.cop.domain.util.FechasApp
 import com.poligono.cop.plataforma.ahoraMillis
@@ -41,6 +42,16 @@ object Avisos {
 
         return citas.filter { cita ->
             cita.estado.activa && FechasApp.millisDe(cita.fecha, cita.hora) in ahora..limite
+        }
+    }
+
+    /** Entrevistas de trabajo (de BTP) de las próximas horas, para el mismo recordatorio dentro de la app. */
+    fun entrevistasProximas(entrevistas: List<Entrevista>): List<Entrevista> {
+        val ahora = ahoraMillis()
+        val limite = ahora + AlmacenLocal.leerConfiguracion().horasRecordatorio * HORA_MS
+
+        return entrevistas.filter { entrevista ->
+            entrevista.activa && FechasApp.millisDe(entrevista.fecha, entrevista.hora) in ahora..limite
         }
     }
 

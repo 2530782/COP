@@ -36,6 +36,7 @@ import com.poligono.cop.domain.model.EstadoCita
 import com.poligono.cop.domain.model.Usuario
 import com.poligono.cop.domain.util.FechasApp
 import com.poligono.cop.plataforma.agregarAlCalendario
+import com.poligono.cop.ui.EntrevistasViewModel
 import com.poligono.cop.ui.PanelViewModel
 
 /**
@@ -57,15 +58,23 @@ fun PanelUsuarioScreen(
     val estado by vm.estado.collectAsState()
     var porCancelar by remember { mutableStateOf<Cita?>(null) }
 
+    // Entrevistas de trabajo de BTP: solo para el recordatorio de las próximas 24 h
+    val vmEntrevistas: EntrevistasViewModel = viewModel(key = "entrevistas-panel-${usuario.username}") {
+        EntrevistasViewModel()
+    }
+    val estadoEntrevistas by vmEntrevistas.estado.collectAsState()
+
     // Cada vez que aparece la pantalla (también al regresar de agendar) se actualiza
     LaunchedEffect(Unit) {
         vm.cargar()
+        vmEntrevistas.cargar()
     }
 
     val hoy = FechasApp.hoy()
     val activas = estado.citas.filter { it.estado.activa && it.fecha >= hoy }
     val historial = estado.citas - activas.toSet()
     val proximas24h = Avisos.citasProximas(estado.citas)
+    val entrevistas24h = Avisos.entrevistasProximas(estadoEntrevistas.entrevistas)
 
     // Se revisa de nuevo cada vez que el panel se actualiza (por ejemplo, al regresar de Mi cuenta)
     val sinCorreo = remember(estado.citas) {
@@ -76,6 +85,12 @@ fun PanelUsuarioScreen(
         // COP-RNN-07: recordatorio visible aunque las notificaciones estén apagadas
         items(proximas24h, key = { "recordatorio-${it.id}" }) { cita ->
             Aviso("Recordatorio: ${cita.servicio} el ${FechasApp.larga(cita.fecha)} a las ${cita.hora}.")
+        }
+        items(entrevistas24h, key = { "entrevista-${it.id}" }) { entrevista ->
+            Aviso(
+                "Recordatorio: entrevista para ${entrevista.puesto} en ${entrevista.empresa} " +
+                    "el ${FechasApp.larga(entrevista.fecha)} a las ${entrevista.hora}."
+            )
         }
 
         item {
@@ -118,6 +133,11 @@ fun PanelUsuarioScreen(
                         icono = "📍",
                         texto = "Polígonos cercanos",
                         onClick = { onNavegar(Pantalla.Poligonos) }
+                    ),
+                    OpcionMenu(
+                        icono = "💼",
+                        texto = "Entrevistas de trabajo",
+                        onClick = { onNavegar(Pantalla.Entrevistas(usuario)) }
                     ),
                     OpcionMenu(
                         icono = "👤",

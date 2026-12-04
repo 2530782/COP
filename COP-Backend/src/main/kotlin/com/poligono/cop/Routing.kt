@@ -5,6 +5,8 @@ import com.poligono.cop.rutas.rutasCatalogo
 import com.poligono.cop.rutas.rutasCatalogoAdmin
 import com.poligono.cop.rutas.rutasCitas
 import com.poligono.cop.rutas.rutasCuenta
+import com.poligono.cop.rutas.rutasEntrevistas
+import com.poligono.cop.rutas.rutasIntegracionBtp
 import com.poligono.cop.rutas.rutasPacientes
 import com.poligono.cop.rutas.rutasExportar
 import com.poligono.cop.rutas.rutasPublicas
@@ -42,6 +44,7 @@ import io.ktor.server.routing.routing
  *   GET  /notificaciones        PUT /notificaciones/{id}/leida   PUT /notificaciones/leidas
  *   Administración: /servicios, /profesionales, /horarios, /poligonos, /reportes
  *   Mi cuenta: GET /cuenta   PUT /cuenta/correo   PUT /cuenta/contrasena
+ *   Integración con BTP: PUT/DELETE /integracion/btp/entrevistas/{id} (clave)   GET /entrevistas (sesión)
  *   Pacientes (admin y personal): GET /pacientes?buscar=   POST /pacientes/{username}/contrasena-temporal
  */
 fun Application.configureRouting(auth: AuthService) {
@@ -54,6 +57,7 @@ fun Application.configureRouting(auth: AuthService) {
 
         rutasAuth(auth)
         rutasPublicas()
+        rutasIntegracionBtp()      // BTP manda entrevistas (protegido con clave, no con sesión)
         rutasExportar()
 
         // El token es opcional: si viene, el administrador puede ver también lo inactivo
@@ -66,6 +70,7 @@ fun Application.configureRouting(auth: AuthService) {
             rutasCatalogoAdmin()
             rutasCuenta(auth)
             rutasPacientes()
+            rutasEntrevistas()
         }
 
         // Página web de COP (Kotlin/Wasm) copiada en src/main/resources/web
@@ -83,4 +88,4 @@ fun Application.configureRouting(auth: AuthService) {
             }
         }
     }
-}
+}

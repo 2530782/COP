@@ -1,0 +1,101 @@
+package com.poligono.cop.data
+
+import com.poligono.cop.models.EntrevistaBtpRequest
+import com.poligono.cop.models.EntrevistaDto
+import java.sql.ResultSet
+
+/** Entrevistas de trabajo que llegan de BTP (tabla entrevistas_btp). */
+object EntrevistaBtpRepositorio {
+
+    private fun mapear(rs: ResultSet): EntrevistaDto {
+        return EntrevistaDto(
+            id = rs.getInt("id_btp"),
+            empresa = rs.getString("empresa"),
+            puesto = rs.getString("puesto"),
+            fecha = rs.getString("fecha"),
+            hora = rs.getString("hora"),
+            duracionMinutos = rs.getInt("duracion_minutos"),
+            modalidad = rs.getString("modalidad"),
+            lugar = rs.getString("lugar") ?: "",
+            enlace = rs.getString("enlace") ?: "",
+            notas = rs.getString("notas") ?: "",
+            estado = rs.getString("estado"),
+            urlBtp = rs.getString("url_btp") ?: ""
+        )
+    }
+
+    /** Crea la entrevista o, si ya existe ese id de BTP, la actualiza (nunca la duplica). */
+    fun guardar(
+        idBtp: Int,
+        e: EntrevistaBtpRequest,
+        ahora: Long
+    ) {
+        val existe = BaseDatos.entero("SELECT COUNT(*) FROM entrevistas_btp WHERE id_btp = ?", idBtp) > 0
+
+        if (existe) {
+            BaseDatos.ejecutar(
+                """
+                UPDATE entrevistas_btp SET
+                    correo_candidato = ?, empresa = ?, puesto = ?, fecha = ?, hora = ?,
+                    duracion_minutos = ?, modalidad = ?, lugar = ?, enlace = ?, notas = ?,
+                    estado = ?, url_btp = ?, recibida = ?
+                WHERE id_btp = ?
+                """.trimIndent(),
+                e.correoCandidato,
+                e.empresa,
+                e.puesto,
+                e.fecha,
+                e.hora,
+                e.duracionMinutos,
+                e.modalidad,
+                e.lugar,
+                e.enlace,
+                e.notas,
+                e.estado,
+                e.urlBtp,
+                ahora,
+                idBtp
+            )
+        } else {
+            BaseDatos.ejecutar(
+                """
+                INSERT INTO entrevistas_btp
+                    (id_btp, correo_candidato, empresa, puesto, fecha, hora, duracion_minutos,
+                     modalidad, lugar, enlace, notas, estado, url_btp, recibida)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """.trimIndent(),
+                idBtp,
+                e.correoCandidato,
+                e.empresa,
+                e.puesto,
+                e.fecha,
+                e.hora,
+                e.duracionMinutos,
+                e.modalidad,
+                e.lugar,
+                e.enlace,
+                e.notas,
+                e.estado,
+                e.urlBtp,
+                ahora
+            )
+        }
+    }
+
+    /** Borra la entrevista. Regresa cuántas filas se borraron (0 si no existía). */
+    fun borrar(idBtp: Int): Int {
+        return BaseDatos.ejecutar("DELETE FROM entrevistas_btp WHERE id_btp = ?", idBtp)
+    }
+
+    /** Entrevistas de un correo desde [desde] (AAAA-MM-DD) en adelante. El correo ya viene en minúsculas. */
+    fun deCorreo(
+        correo: String,
+        desde: String
+    ): List<EntrevistaDto> {
+        return BaseDatos.consultar(
+            "SELECT * FROM entrevistas_btp WHERE correo_candidato = ? AND fecha >= ? ORDER BY fecha, hora",
+            correo,
+            desde
+        ) { mapear(it) }
+    }
+}
