@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Ventana de la app antes de que Compose dibuje (modo claro) -->
+    <style name="Tema.Cop" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/fondo_cop</item>
+    </style>
+
+    <color name="fondo_cop">#FAF7F3</color>
+</resources>

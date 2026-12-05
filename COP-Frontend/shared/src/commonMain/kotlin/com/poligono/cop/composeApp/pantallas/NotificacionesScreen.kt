@@ -1,5 +1,6 @@
 package com.poligono.cop.composeApp.pantallas
 
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -46,7 +47,7 @@ fun NotificacionesScreen(
         onRegresar = onRegresar,
         accion = {
             TextButton(onClick = vm::marcarTodas) {
-                Text("Marcar leídos", color = MaterialTheme.colorScheme.onPrimary)
+                Text("Marcar leídos", color = Color.White)
             }
         }
     ) {

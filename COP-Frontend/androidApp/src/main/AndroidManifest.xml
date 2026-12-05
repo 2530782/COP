@@ -11,6 +11,12 @@
 
     <!-- Recordatorios y avisos de citas (Android 13 o superior) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- Avisos con la app cerrada: volver a programar recordatorios al reiniciar el teléfono
+         y pedir que el ahorro de batería no los retrase -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- La app funciona aunque el teléfono no tenga GPS (usa la red) -->
     <uses-feature
@@ -24,7 +30,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:theme="@style/Tema.Cop">
         <activity
             android:exported="true"
             android:name=".MainActivity">
@@ -34,6 +40,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Recordatorios (alarma) y reinicio del teléfono: funciona con la app cerrada -->
+        <receiver
+            android:name="com.poligono.cop.plataforma.ReceptorAvisos"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

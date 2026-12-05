@@ -1,5 +1,9 @@
 package com.poligono.cop.data.local
 
+import com.poligono.cop.plataforma.leerLocal
+import com.poligono.cop.plataforma.guardarLocal
+import com.poligono.cop.plataforma.borrarLocal
+import com.poligono.cop.domain.model.MisEntrevistas
 import com.poligono.cop.domain.model.Cita
 import com.poligono.cop.domain.model.Entrevista
 import com.poligono.cop.domain.model.Notificacion
@@ -13,6 +17,10 @@ import com.poligono.cop.plataforma.programarRecordatorio
 object Avisos {
 
     private const val HORA_MS = 3_600_000L
+
+    // Los ids de las notificaciones no deben chocar: citas (id), avisos (100000+), entrevistas (200000+)
+    private const val BASE_ENTREVISTAS = 200_000
+    private const val CLAVE_ENTREVISTAS = "entrevistas_conocidas"
 
     /** Programa un recordatorio 24 h antes de cada cita activa y quita los de citas que ya no aplican. */
     fun sincronizarRecordatorios(citas: List<Cita>) {
@@ -53,6 +61,91 @@ object Avisos {
         return entrevistas.filter { entrevista ->
             entrevista.activa && FechasApp.millisDe(entrevista.fecha, entrevista.hora) in ahora..limite
         }
+    }
+
+    /**
+     * Entrevistas de trabajo (BTP): avisa cuando llega una nueva, cuando cambia la fecha u hora,
+     * y cuando se cancela; además programa su recordatorio igual que el de las citas.
+     * La primera vez (recién iniciada la sesión) solo se guardan, sin avisar de golpe.
+     */
+    fun avisarEntrevistas(mias: MisEntrevistas) {
+        val conocidas = leerEntrevistasConocidas()
+        val actuales = mias.proximas + mias.anteriores
+        val ahora = ahoraMillis()
+        val anticipacion = AlmacenLocal.leerConfiguracion().horasRecordatorio * HORA_MS
+
+        if (conocidas != null) {
+            for (e in mias.proximas) {
+                val antes = conocidas[e.id]
+
+                if (antes == null && e.activa) {
+                    mostrarNotificacion(
+                        BASE_ENTREVISTAS + e.id,
+                        "Nueva entrevista de trabajo",
+                        "${e.empresa} te agendó una entrevista para ${e.puesto}: ${FechasApp.larga(e.fecha)} a las ${e.hora}."
+                    )
+                } else if (antes != null && e.estado == "Cancelada" && !antes.startsWith("Cancelada|")) {
+                    mostrarNotificacion(
+                        BASE_ENTREVISTAS + e.id,
+                        "Entrevista cancelada",
+                        "${e.empresa} canceló la entrevista para ${e.puesto}."
+                    )
+                } else if (antes != null && e.activa && !antes.endsWith("|${e.fecha}|${e.hora}")) {
+                    mostrarNotificacion(
+                        BASE_ENTREVISTAS + e.id,
+                        "Cambió tu entrevista",
+                        "${e.empresa}: ahora es el ${FechasApp.larga(e.fecha)} a las ${e.hora}."
+                    )
+                }
+            }
+
+            // Las que BTP borró: sin recordatorio
+            for (id in conocidas.keys) {
+                if (actuales.none { it.id == id }) {
+                    cancelarRecordatorio(BASE_ENTREVISTAS + id)
+                }
+            }
+        }
+
+        for (e in actuales) {
+            val momentoAviso = FechasApp.millisDe(e.fecha, e.hora) - anticipacion
+
+            if (e.activa && momentoAviso > ahora) {
+                programarRecordatorio(
+                    id = BASE_ENTREVISTAS + e.id,
+                    titulo = "Recordatorio de entrevista",
+                    mensaje = "Tienes entrevista con ${e.empresa} el ${FechasApp.larga(e.fecha)} a las ${e.hora}.",
+                    cuandoMillis = momentoAviso
+                )
+            } else {
+                cancelarRecordatorio(BASE_ENTREVISTAS + e.id)
+            }
+        }
+
+        guardarEntrevistasConocidas(actuales)
+    }
+
+    /** Al cerrar sesión se olvida lo que se sabía de las entrevistas de esa cuenta. */
+    fun olvidarEntrevistas() {
+        borrarLocal(CLAVE_ENTREVISTAS)
+    }
+
+    /** id -> "estado|fecha|hora", o null si nunca se han revisado en esta sesión. */
+    private fun leerEntrevistasConocidas(): Map<Int, String>? {
+        val texto = leerLocal(CLAVE_ENTREVISTAS) ?: return null
+
+        return texto.split(";")
+            .filter { it.isNotBlank() }
+            .mapNotNull { linea ->
+                val id = linea.substringBefore("=").toIntOrNull() ?: return@mapNotNull null
+                id to linea.substringAfter("=")
+            }
+            .toMap()
+    }
+
+    private fun guardarEntrevistasConocidas(entrevistas: List<Entrevista>) {
+        val texto = entrevistas.joinToString(";") { "${it.id}=${it.estado}|${it.fecha}|${it.hora}" }
+        guardarLocal(CLAVE_ENTREVISTAS, texto)
     }
 
     /** Muestra como notificación del teléfono los avisos que todavía no se habían mostrado. */

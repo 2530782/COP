@@ -1,5 +1,17 @@
 package com.poligono.cop.composeApp.pantallas
 
+import kotlinx.coroutines.delay
+import com.poligono.cop.plataforma.programarRecordatorio
+import com.poligono.cop.plataforma.pedirAvisosConAppCerrada
+import com.poligono.cop.plataforma.notificacionesPermitidas
+import com.poligono.cop.plataforma.avisosConAppCerradaPermitidos
+import com.poligono.cop.plataforma.ahoraMillis
+import com.poligono.cop.plataforma.abrirAjustesNotificaciones
+import com.poligono.cop.domain.model.Rol
+import com.poligono.cop.composeApp.tema.PreferenciaTema
+import com.poligono.cop.composeApp.tema.ModoTema
+import com.poligono.cop.composeApp.componentes.Fichas
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.BorderStroke
@@ -224,5 +236,109 @@ fun MiCuentaScreen(
         }
         estado.infoContrasena?.let { Aviso(it) }
         estado.errorContrasena?.let { Aviso(it, esError = true) }
+
+        // ---------- Apariencia ----------
+        TituloSeccion("Apariencia")
+        SeccionApariencia()
+
+        // ---------- Avisos en el teléfono (los pacientes reciben recordatorios y avisos) ----------
+        if (usuario.rol == Rol.USUARIO) {
+            TituloSeccion("Avisos en este teléfono")
+            SeccionAvisosDelTelefono()
+        }
     }
 }
+
+/** Modo claro, oscuro o el mismo del teléfono; se aplica al momento y se recuerda. */
+@Composable
+private fun SeccionApariencia() {
+    val modo by PreferenciaTema.modo.collectAsState()
+
+    Fichas(
+        opciones = ModoTema.entries.map { it.etiqueta },
+        seleccion = modo.etiqueta,
+        onElegir = { elegida ->
+            val nuevo = ModoTema.entries.first { it.etiqueta == elegida }
+            PreferenciaTema.cambiar(nuevo)
+        }
+    )
+}
+
+/**
+ * Estado de los permisos que hacen que los avisos lleguen con sonido y aparezcan en la
+ * pantalla aunque la app esté cerrada, con botones para activarlos y para probarlos.
+ */
+@Composable
+private fun SeccionAvisosDelTelefono() {
+    var permitidas by remember { mutableStateOf(notificacionesPermitidas()) }
+    var sinAhorro by remember { mutableStateOf(avisosConAppCerradaPermitidos()) }
+    var pruebaEnviada by remember { mutableStateOf(false) }
+
+    // Al regresar de los ajustes del teléfono se vuelve a revisar
+    LaunchedEffect(Unit) {
+        while (true) {
+            permitidas = notificacionesPermitidas()
+            sinAhorro = avisosConAppCerradaPermitidos()
+            delay(2_000)
+        }
+    }
+
+    Text(
+        text = "Los recordatorios de tus citas y entrevistas y los avisos del Centro suenan y aparecen " +
+            "en la pantalla del teléfono, aunque la app esté cerrada.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant
+    )
+
+    if (permitidas) {
+        Aviso("Notificaciones activadas.")
+    } else {
+        Aviso("Las notificaciones están desactivadas: los avisos solo se verán dentro de la app.", esError = true)
+        Button(
+            onClick = { abrirAjustesNotificaciones() },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Activar notificaciones")
+        }
+    }
+
+    if (!sinAhorro) {
+        Text(
+            text = "El ahorro de batería puede retrasar los avisos cuando la app está cerrada.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        OutlinedButton(
+            onClick = { pedirAvisosConAppCerrada() },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Permitir avisos con la app cerrada")
+        }
+    }
+
+    TextButton(
+        onClick = {
+            programarRecordatorio(
+                id = ID_AVISO_PRUEBA,
+                titulo = "Aviso de prueba de COP",
+                mensaje = "Así te llegarán los recordatorios de tus citas y los avisos del Centro.",
+                cuandoMillis = ahoraMillis() + 10_000
+            )
+            pruebaEnviada = true
+        },
+        enabled = permitidas,
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Text("Probar un aviso (llega en 10 segundos)")
+    }
+
+    if (pruebaEnviada) {
+        Text(
+            text = "Puedes cerrar la app o bloquear el teléfono para ver cómo llega.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+private const val ID_AVISO_PRUEBA = 999_999

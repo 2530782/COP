@@ -102,6 +102,29 @@ Pantalla **Polígonos cercanos (GPS)** (desde el login o desde cualquier panel):
 | COP-RE-01 Agregar servicios sin cambiar código | `CatalogoScreen` |
 | COP-RS-06 Bitácora, COP-RS-07 reporte de fallas | tabla `bitacora` + `CallLogging`, `AyudaScreen` |
 
+## Modo oscuro
+
+En **Mi cuenta → Apariencia** cada usuario elige *Como el teléfono*, *Claro* u *Oscuro*; se aplica al momento y
+se recuerda en el teléfono (`PreferenciaTema.kt`). La paleta oscura está en `Tema.kt` (`ColoresCopOscuro`):
+mismos guinda y dorado sobre fondos oscuros cálidos. Las franjas de encabezado siguen siendo guinda
+(`BarraGuinda`) y `DoradoOscuro` / `DoradoClaro` cambian solos según el modo.
+
+## Notificaciones con la app cerrada (Android)
+
+- Canal **"Avisos de citas"** con importancia alta: **suenan, vibran, aparecen arriba de la pantalla** y en la
+  pantalla de bloqueo (si el usuario ocultó el contenido sensible, ahí solo dice "Tienes un aviso nuevo").
+- **Recordatorios** de citas y entrevistas: `AlarmManager.setAndAllowWhileIdle` (despierta al teléfono aunque esté en
+  reposo y la app cerrada). Se guardan y se vuelven a programar si el teléfono se reinicia (`ReceptorAvisos.kt`).
+- **Avisos del Centro y entrevistas nuevas o cambiadas**: `RevisarAvisosWorker` (WorkManager) revisa el servidor
+  cada 15 minutos con la app cerrada (el mínimo que permite Android); con la app abierta, cada 30 segundos.
+- **Mi cuenta → Avisos en este teléfono** (pacientes): muestra si las notificaciones están activadas, pide quitar la
+  app del ahorro de batería y tiene **"Probar un aviso"** (llega en 10 segundos, para ver cómo suena con la app cerrada).
+- Al cerrar sesión se cancelan los recordatorios de esa cuenta.
+
+Límite: sin un servicio de *push* (Firebase Cloud Messaging) un aviso nuevo del Centro puede tardar hasta ~15
+minutos en llegar con la app cerrada, y algunos teléfonos (Xiaomi, Huawei, Oppo) detienen las apps que se
+"deslizan" de recientes si no se les quita el ahorro de batería.
+
 ## Integración con BTP (Bolsa de Trabajo Polígono)
 
 BTP es la web de empleo del mismo Centro. Las dos plataformas se conectan así:
@@ -152,7 +175,7 @@ BTP descarga la app de `https://github.com/2530782/COP/releases/latest/download/
 
 ## Pendiente o por decidir
 
-- **Push con Firebase (FCM)**: por ahora los avisos son notificaciones locales (la app revisa cada 30 s abierta y cada 15 min cerrada).
+- **Push con Firebase (FCM)**: para avisos instantáneos. Por ahora la app revisa cada 30 s abierta y cada 15 min cerrada; los recordatorios ya llegan a su hora.
 - **Correo para recuperar contraseña**: mientras tanto `MODO_DEMO=true` muestra el código en la app.
 - **iOS**: lo básico compila; huella, mapa, GPS, calendario y notificaciones quedan pendientes (COP-RE-02).
 - Confirmar con el Centro el plazo de cancelación (24 h, COP-RP-05), los horarios reales y las coordenadas de los polígonos.

@@ -8,7 +8,10 @@ import com.poligono.cop.data.local.Avisos
 import com.poligono.cop.di.Dependencias
 import com.poligono.cop.domain.model.Rol
 
-/** COP-RN-10: muestra el recordatorio 24 horas antes de la cita. */
+/**
+ * COP-RN-10: recordatorio programado con WorkManager (versión 1.4 y anteriores).
+ * Los nuevos usan AlarmManager (ReceptorAvisos); esta clase queda para los que ya estaban programados.
+ */
 class RecordatorioWorker(
     contexto: Context,
     parametros: WorkerParameters
@@ -47,6 +50,7 @@ class RevisarAvisosWorker(
 
         repository.obtenerNotificaciones().onSuccess { Avisos.mostrarNuevos(it) }
         repository.obtenerCitas(paciente = usuario.username).onSuccess { Avisos.sincronizarRecordatorios(it) }
+        repository.obtenerEntrevistas().onSuccess { Avisos.avisarEntrevistas(it) }
 
         // Sin internet no pasa nada: se vuelve a intentar en la siguiente revisión
         return Result.success()

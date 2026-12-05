@@ -224,3 +224,19 @@ actual fun PedirPermisoNotificaciones() {
         jsPedirPermisoNotificaciones()
     }
 }
+
+// ---------- Permisos de avisos (en web los controla el navegador) ----------
+
+actual fun notificacionesPermitidas(): Boolean = jsNotificacionesPermitidas()
+
+actual fun abrirAjustesNotificaciones(): Boolean {
+    jsPedirPermisoNotificaciones()
+    return true
+}
+
+actual fun avisosConAppCerradaPermitidos(): Boolean = true
+
+actual fun pedirAvisosConAppCerrada(): Boolean = false
+
+private fun jsNotificacionesPermitidas(): Boolean =
+    js("('Notification' in window) && Notification.permission === 'granted'")

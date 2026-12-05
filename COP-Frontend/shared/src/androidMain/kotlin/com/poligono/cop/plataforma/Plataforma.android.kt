@@ -2,6 +2,8 @@ package com.poligono.cop.plataforma
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AlarmManager
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -9,8 +11,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
+import android.provider.Settings
 import android.provider.CalendarContract
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -23,12 +29,9 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
-import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
-import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
-import androidx.work.workDataOf
 import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 
@@ -41,7 +44,13 @@ object ContextoAndroid {
     lateinit var app: Context
         private set
 
-    const val CANAL_CITAS = "cop_citas"
+    /**
+     * Canal de avisos con importancia ALTA: suena, vibra, aparece arriba de la pantalla
+     * (aunque se esté usando otra app) y en la pantalla de bloqueo.
+     * Android no deja subir la importancia de un canal ya creado, por eso tiene id nuevo.
+     */
+    const val CANAL_CITAS = "cop_avisos"
+    private const val CANAL_VIEJO = "cop_citas"
 
     fun iniciar(contexto: Context) {
         app = contexto.applicationContext
@@ -54,17 +63,35 @@ object ContextoAndroid {
 
     private fun crearCanal() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val sonido = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            val atributosSonido = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+
             val canal = NotificationChannel(
                 CANAL_CITAS,
-                "Citas",
-                NotificationManager.IMPORTANCE_DEFAULT
+                "Avisos de citas",
+                NotificationManager.IMPORTANCE_HIGH
             )
-            canal.description = "Recordatorios y cambios en tus citas"
+            canal.description = "Recordatorios y cambios en tus citas y entrevistas"
+            canal.setSound(sonido, atributosSonido)
+            canal.enableVibration(true)
+            canal.vibrationPattern = longArrayOf(0, 300, 200, 300)
+            canal.enableLights(true)
+            canal.lightColor = COLOR_GUINDA
+            canal.lockscreenVisibility = Notification.VISIBILITY_PRIVATE
 
             val manager = app.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(canal)
+
+            // El canal de la versión anterior (sin sonido ni ventana emergente) ya no se usa
+            manager.deleteNotificationChannel(CANAL_VIEJO)
         }
     }
+
+    /** Guinda institucional para el ícono de las notificaciones. */
+    val COLOR_GUINDA: Int = 0xFF691C32.toInt()
 }
 
 // ---------- Almacenamiento local ----------
@@ -165,12 +192,8 @@ actual fun agregarAlCalendario(
 actual fun mostrarNotificacion(id: Int, titulo: String, mensaje: String) {
     val contexto = ContextoAndroid.app
 
-    val conPermiso = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-        ContextCompat.checkSelfPermission(contexto, Manifest.permission.POST_NOTIFICATIONS) ==
-        PackageManager.PERMISSION_GRANTED
-
     // COP-RNN-07: si no hay permiso, el aviso se ve dentro de la app (pantalla de inicio)
-    if (!conPermiso) {
+    if (!notificacionesPermitidas()) {
         return
     }
 
@@ -182,45 +205,143 @@ actual fun mostrarNotificacion(id: Int, titulo: String, mensaje: String) {
         PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
 
+    // En la pantalla de bloqueo, si el usuario eligió ocultar el contenido, se ve solo esto
+    val versionPublica = NotificationCompat.Builder(contexto, ContextoAndroid.CANAL_CITAS)
+        .setSmallIcon(iconoNotificacion(contexto))
+        .setColor(ContextoAndroid.COLOR_GUINDA)
+        .setContentTitle("COP")
+        .setContentText("Tienes un aviso nuevo")
+        .build()
+
     val notificacion = NotificationCompat.Builder(contexto, ContextoAndroid.CANAL_CITAS)
-        .setSmallIcon(android.R.drawable.ic_popup_reminder)
+        .setSmallIcon(iconoNotificacion(contexto))
+        .setColor(ContextoAndroid.COLOR_GUINDA)
         .setContentTitle(titulo)
         .setContentText(mensaje)
         .setStyle(NotificationCompat.BigTextStyle().bigText(mensaje))
         .setContentIntent(pendiente)
         .setAutoCancel(true)
+        // Android 7 o anterior (sin canales): sonido, vibración y ventana emergente
+        .setPriority(NotificationCompat.PRIORITY_HIGH)
+        .setDefaults(NotificationCompat.DEFAULT_ALL)
+        .setCategory(NotificationCompat.CATEGORY_REMINDER)
+        .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+        .setPublicVersion(versionPublica)
+        .setShowWhen(true)
+        .setWhen(System.currentTimeMillis())
         .build()
 
     NotificationManagerCompat.from(contexto).notify(id, notificacion)
 }
 
-actual fun programarRecordatorio(id: Int, titulo: String, mensaje: String, cuandoMillis: Long) {
-    val retraso = cuandoMillis - System.currentTimeMillis()
+/** Ícono blanco de la app para la barra de estado (res/drawable/ic_notificacion.xml de androidApp). */
+private fun iconoNotificacion(contexto: Context): Int {
+    val propio = contexto.resources.getIdentifier("ic_notificacion", "drawable", contexto.packageName)
+    return if (propio != 0) propio else android.R.drawable.ic_popup_reminder
+}
 
-    if (retraso <= 0) {
+/*
+ * Recordatorios: se programan con AlarmManager (setAndAllowWhileIdle), que despierta al teléfono
+ * aunque la app esté cerrada y el teléfono en reposo, sin pedir permisos especiales.
+ * Se guardan en el teléfono para volver a programarlos si el teléfono se reinicia (ReceptorAvisos).
+ */
+private const val PREFIJO_RECORDATORIO = "recordatorio_"
+
+actual fun programarRecordatorio(id: Int, titulo: String, mensaje: String, cuandoMillis: Long) {
+    if (cuandoMillis <= System.currentTimeMillis()) {
         return
     }
 
-    val datos = workDataOf(
-        "id" to id,
-        "titulo" to titulo,
-        "mensaje" to mensaje
-    )
+    val contexto = ContextoAndroid.app
 
-    val peticion = OneTimeWorkRequestBuilder<RecordatorioWorker>()
-        .setInitialDelay(retraso, TimeUnit.MILLISECONDS)
-        .setInputData(datos)
-        .build()
+    // Versiones anteriores lo programaban con WorkManager: se quita para no repetirlo
+    WorkManager.getInstance(contexto).cancelUniqueWork("recordatorio_$id")
 
-    WorkManager.getInstance(ContextoAndroid.app).enqueueUniqueWork(
-        "recordatorio_$id",
-        ExistingWorkPolicy.REPLACE,
-        peticion
-    )
+    ContextoAndroid.preferencias().edit()
+        .putString(PREFIJO_RECORDATORIO + id, listOf(cuandoMillis.toString(), titulo, mensaje).joinToString(SEPARADOR))
+        .apply()
+
+    programarAlarma(contexto, id, titulo, mensaje, cuandoMillis)
 }
 
 actual fun cancelarRecordatorio(id: Int) {
-    WorkManager.getInstance(ContextoAndroid.app).cancelUniqueWork("recordatorio_$id")
+    val contexto = ContextoAndroid.app
+
+    WorkManager.getInstance(contexto).cancelUniqueWork("recordatorio_$id")
+    ContextoAndroid.preferencias().edit().remove(PREFIJO_RECORDATORIO + id).apply()
+
+    val alarmas = contexto.getSystemService(AlarmManager::class.java)
+    alarmas.cancel(intentRecordatorio(contexto, id, "", ""))
+}
+
+private const val SEPARADOR = "\u001F"
+
+internal fun programarAlarma(
+    contexto: Context,
+    id: Int,
+    titulo: String,
+    mensaje: String,
+    cuandoMillis: Long
+) {
+    val alarmas = contexto.getSystemService(AlarmManager::class.java)
+    val pendiente = intentRecordatorio(contexto, id, titulo, mensaje)
+
+    alarmas.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cuandoMillis, pendiente)
+}
+
+private fun intentRecordatorio(
+    contexto: Context,
+    id: Int,
+    titulo: String,
+    mensaje: String
+): PendingIntent {
+    val intent = Intent(contexto, ReceptorAvisos::class.java)
+    intent.action = ReceptorAvisos.ACCION_RECORDATORIO
+    intent.putExtra("id", id)
+    intent.putExtra("titulo", titulo)
+    intent.putExtra("mensaje", mensaje)
+
+    return PendingIntent.getBroadcast(
+        contexto,
+        id,
+        intent,
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
+}
+
+/** Vuelve a programar los recordatorios guardados (después de reiniciar el teléfono). */
+internal fun reprogramarRecordatoriosGuardados(contexto: Context) {
+    val preferencias = contexto.getSharedPreferences("cop_datos", Context.MODE_PRIVATE)
+    val ahora = System.currentTimeMillis()
+    val vencidos = mutableListOf<String>()
+
+    for ((clave, valor) in preferencias.all) {
+        if (!clave.startsWith(PREFIJO_RECORDATORIO) || valor !is String) {
+            continue
+        }
+
+        val partes = valor.split(SEPARADOR)
+        val id = clave.removePrefix(PREFIJO_RECORDATORIO).toIntOrNull()
+        val cuando = partes.getOrNull(0)?.toLongOrNull()
+
+        if (id == null || cuando == null || partes.size < 3 || cuando <= ahora) {
+            vencidos.add(clave)
+        } else {
+            programarAlarma(contexto, id, partes[1], partes[2], cuando)
+        }
+    }
+
+    val editor = preferencias.edit()
+    vencidos.forEach { editor.remove(it) }
+    editor.apply()
+}
+
+/** Quita el recordatorio ya mostrado de la lista guardada. */
+internal fun olvidarRecordatorio(contexto: Context, id: Int) {
+    contexto.getSharedPreferences("cop_datos", Context.MODE_PRIVATE)
+        .edit()
+        .remove(PREFIJO_RECORDATORIO + id)
+        .apply()
 }
 
 actual fun programarRevisionAvisos() {
@@ -240,9 +361,63 @@ actual fun programarRevisionAvisos() {
 }
 
 actual fun cancelarRevisionAvisos() {
-    val manager = WorkManager.getInstance(ContextoAndroid.app)
+    val contexto = ContextoAndroid.app
+    val manager = WorkManager.getInstance(contexto)
     manager.cancelUniqueWork("revisar_avisos")
     manager.cancelAllWork()
+
+    // Al cerrar sesión no deben quedar recordatorios de esta cuenta en el teléfono
+    val preferencias = ContextoAndroid.preferencias()
+    val ids = preferencias.all.keys
+        .filter { it.startsWith(PREFIJO_RECORDATORIO) }
+        .mapNotNull { it.removePrefix(PREFIJO_RECORDATORIO).toIntOrNull() }
+
+    ids.forEach { cancelarRecordatorio(it) }
+}
+
+// ---------- Permisos de avisos ----------
+
+actual fun notificacionesPermitidas(): Boolean {
+    val contexto = ContextoAndroid.app
+
+    val conPermiso = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(contexto, Manifest.permission.POST_NOTIFICATIONS) ==
+        PackageManager.PERMISSION_GRANTED
+
+    return conPermiso && NotificationManagerCompat.from(contexto).areNotificationsEnabled()
+}
+
+actual fun abrirAjustesNotificaciones(): Boolean {
+    val contexto = ContextoAndroid.app
+
+    val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, contexto.packageName)
+    } else {
+        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${contexto.packageName}"))
+    }
+
+    return iniciarActividad(intent)
+}
+
+/** La app no está limitada por el ahorro de batería (los avisos llegan con la app cerrada). */
+actual fun avisosConAppCerradaPermitidos(): Boolean {
+    val contexto = ContextoAndroid.app
+    val energia = contexto.getSystemService(PowerManager::class.java)
+
+    return energia.isIgnoringBatteryOptimizations(contexto.packageName)
+}
+
+@SuppressLint("BatteryLife")
+actual fun pedirAvisosConAppCerrada(): Boolean {
+    val contexto = ContextoAndroid.app
+    val intent = Intent(
+        Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+        Uri.parse("package:${contexto.packageName}")
+    )
+
+    // Si el teléfono no tiene esa pantalla, se abre la lista general de batería
+    return iniciarActividad(intent) || iniciarActividad(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
 }
 
 // ---------- Composables ----------

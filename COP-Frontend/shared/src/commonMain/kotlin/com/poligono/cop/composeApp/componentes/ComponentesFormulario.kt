@@ -1,5 +1,6 @@
 package com.poligono.cop.composeApp.componentes
 
+import com.poligono.cop.composeApp.tema.BarraGuinda
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -81,7 +82,7 @@ fun PantallaSimple(
     Scaffold(
         topBar = {
             Column {
-                Surface(color = MaterialTheme.colorScheme.primary) {
+                Surface(color = BarraGuinda, contentColor = Color.White) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -104,7 +105,7 @@ fun PantallaSimple(
                         Spacer(Modifier.width(10.dp))
                         Text(
                             text = titulo,
-                            color = MaterialTheme.colorScheme.onPrimary,
+                            color = Color.White,
                             style = MaterialTheme.typography.titleLarge,
                             modifier = Modifier.weight(1f)
                         )
@@ -268,7 +269,7 @@ fun MenuCuadricula(opciones: List<OpcionMenu>) {
 
 @Composable
 private fun CuadroMenu(opcion: OpcionMenu, modifier: Modifier) {
-    val fondo = if (opcion.destacada) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
+    val fondo = if (opcion.destacada) BarraGuinda else MaterialTheme.colorScheme.surface
     val colorTexto = if (opcion.destacada) Color.White else MaterialTheme.colorScheme.primary
     val colorIcono = if (opcion.destacada) Dorado else DoradoOscuro
 

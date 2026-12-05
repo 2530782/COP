@@ -60,6 +60,18 @@ expect fun programarRevisionAvisos()
 
 expect fun cancelarRevisionAvisos()
 
+/** El usuario permitió las notificaciones de la app. */
+expect fun notificacionesPermitidas(): Boolean
+
+/** Abre los ajustes de notificaciones de la app (sonido, pantalla de bloqueo). */
+expect fun abrirAjustesNotificaciones(): Boolean
+
+/** El ahorro de batería no limita a la app (los avisos llegan aunque esté cerrada). */
+expect fun avisosConAppCerradaPermitidos(): Boolean
+
+/** Pide quitar la app del ahorro de batería. */
+expect fun pedirAvisosConAppCerrada(): Boolean
+
 // ---------- Composables de plataforma ----------
 
 /** Botón "atrás" del sistema. */

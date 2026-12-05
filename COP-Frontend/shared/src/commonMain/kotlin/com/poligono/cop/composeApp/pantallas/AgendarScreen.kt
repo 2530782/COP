@@ -314,7 +314,7 @@ private fun IndicadorPasos(paso: Int) {
                             text = numero.toString(),
                             style = MaterialTheme.typography.labelMedium,
                             fontWeight = FontWeight.ExtraBold,
-                            color = if (actual) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (actual) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }

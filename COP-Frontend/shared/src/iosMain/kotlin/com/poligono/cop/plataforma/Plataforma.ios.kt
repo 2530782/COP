@@ -93,3 +93,13 @@ actual fun ManejarAtras(habilitado: Boolean, alRegresar: () -> Unit) {
 @Composable
 actual fun PedirPermisoNotificaciones() {
 }
+
+// ---------- Permisos de avisos (pendiente en iOS, COP-RE-02) ----------
+
+actual fun notificacionesPermitidas(): Boolean = false
+
+actual fun abrirAjustesNotificaciones(): Boolean = false
+
+actual fun avisosConAppCerradaPermitidos(): Boolean = true
+
+actual fun pedirAvisosConAppCerrada(): Boolean = false

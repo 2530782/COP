@@ -89,6 +89,7 @@ class NavegacionViewModel(
         tareasDeSesion?.cancel()
         repository.cerrarSesion()
         cancelarRevisionAvisos()
+        Avisos.olvidarEntrevistas()
         avisosSinLeer = 0
         mensajeLogin = mensaje
         pila.clear()
@@ -153,6 +154,10 @@ class NavegacionViewModel(
 
                         repository.obtenerCitas(paciente = usuario.username).onSuccess { citas ->
                             Avisos.sincronizarRecordatorios(citas)
+                        }
+
+                        repository.obtenerEntrevistas().onSuccess { mias ->
+                            Avisos.avisarEntrevistas(mias)
                         }
 
                         delay(30_000)

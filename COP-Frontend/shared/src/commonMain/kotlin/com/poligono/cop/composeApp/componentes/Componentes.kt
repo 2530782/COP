@@ -1,5 +1,6 @@
 package com.poligono.cop.composeApp.componentes
 
+import com.poligono.cop.composeApp.tema.BarraGuinda
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -64,7 +65,7 @@ fun EncabezadoPanel(usuario: Usuario, onCerrarSesion: () -> Unit, onRegresar: ((
     }
 
     Column {
-        Surface(color = MaterialTheme.colorScheme.primary) {
+        Surface(color = BarraGuinda, contentColor = Color.White) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -93,7 +94,7 @@ fun EncabezadoPanel(usuario: Usuario, onCerrarSesion: () -> Unit, onRegresar: ((
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = titulo,
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        color = Color.White,
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -288,7 +289,7 @@ fun BloqueFecha(fecha: String) {
         modifier = Modifier
             .width(60.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.primary)
+            .background(BarraGuinda)
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -315,7 +316,7 @@ fun BloqueFecha(fecha: String) {
 @Composable
 fun EtiquetaEstado(estado: EstadoCita) {
     val (fondo, texto) = when (estado) {
-        EstadoCita.PENDIENTE -> DoradoClaro to Color(0xFF6A4D1C)
+        EstadoCita.PENDIENTE -> DoradoClaro to DoradoOscuro
         EstadoCita.CONFIRMADA -> Color(0xFFDDF0E2) to Color(0xFF1B5E2B)
         EstadoCita.CANCELADA -> Color(0xFFF8DCE2) to Color(0xFF7A1631)
         EstadoCita.RECHAZADA -> Color(0xFFF8DCE2) to Color(0xFF7A1631)

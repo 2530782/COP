@@ -1,5 +1,6 @@
 package com.poligono.cop.composeApp.pantallas
 
+import com.poligono.cop.composeApp.tema.BarraGuinda
 import com.poligono.cop.plataforma.abrirEnlace
 import com.poligono.cop.domain.util.EnlacesExternos
 import com.poligono.cop.composeApp.tema.DoradoClaro
@@ -123,7 +124,7 @@ fun LoginScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.primary)
+                    .background(BarraGuinda)
                     .greca()
                     .statusBarsPadding()
                     .padding(start = 28.dp, end = 28.dp, top = 36.dp, bottom = 60.dp),
