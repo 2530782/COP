@@ -2,7 +2,7 @@ package com.poligono.cop.data.dto
 
 import kotlinx.serialization.Serializable
 
-/** GET /entrevistas: entrevista de trabajo que la empresa agendó en BTP (solo lectura). */
+/** Entrevista de trabajo que la empresa agendó en BTP. */
 @Serializable
 data class EntrevistaDto(
     val id: Int,
@@ -17,4 +17,19 @@ data class EntrevistaDto(
     val notas: String = "",
     val estado: String,
     val urlBtp: String = ""
+)
+
+/** GET /entrevistas */
+@Serializable
+data class EntrevistasDto(
+    val proximas: List<EntrevistaDto> = emptyList(),
+    val anteriores: List<EntrevistaDto> = emptyList()
+)
+
+/** POST /entrevistas/{id}/confirmar */
+@Serializable
+data class ConfirmacionEntrevistaDto(
+    val estado: String? = null,
+    val mensaje: String,
+    val borrada: Boolean = false
 )

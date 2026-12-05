@@ -3,13 +3,17 @@ package com.poligono.cop.rutas
 import com.poligono.cop.Configuracion
 import com.poligono.cop.data.Bitacora
 import com.poligono.cop.data.EntrevistaBtpRepositorio
+import com.poligono.cop.models.ConfirmacionEntrevistaResponse
 import com.poligono.cop.models.EntrevistaBtpRequest
 import com.poligono.cop.models.EntrevistaDto
-import com.poligono.cop.models.RespuestaOk
+import com.poligono.cop.models.EntrevistasResponse
 import com.poligono.cop.models.Roles
+import com.poligono.cop.models.UsuarioDto
 import com.poligono.cop.models.ValoresEntrevista
+import com.poligono.cop.services.ClienteBtp
 import com.poligono.cop.services.ErrorNegocio
 import com.poligono.cop.services.Fechas
+import com.poligono.cop.services.ResultadoConfirmacion
 import com.poligono.cop.usuarioActual
 import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
@@ -18,24 +22,29 @@ import io.ktor.server.response.respond
 import io.ktor.server.routing.Route
 import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
+import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import java.security.MessageDigest
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 
 /*
  * Entrevistas de trabajo de BTP (Bolsa de Trabajo Polígono).
  *
- *   PUT    /integracion/btp/entrevistas/{id}   (solo BTP)  crea o actualiza
- *   DELETE /integracion/btp/entrevistas/{id}   (solo BTP)  borra (cancelada o sin permiso)
- *   GET    /entrevistas                        (con sesión) las del propio candidato
+ * BTP -> COP (sin sesión, con el encabezado X-Clave-Integracion = BTP_CLAVE_INTEGRACION):
+ *   PUT    /integracion/btp/entrevistas/{id}   crea o actualiza   -> 204
+ *   DELETE /integracion/btp/entrevistas/{id}   borra              -> 204 (aunque no exista)
  *
- * BTP se identifica con el encabezado "X-Clave-Integracion", igual a la variable de entorno
- * CLAVE_INTEGRACION_BTP. El Centro (administrador, personal y especialistas) NO ve las entrevistas:
- * son un asunto entre la empresa y el candidato.
+ * App (con sesión, solo rol USUARIO):
+ *   GET  /entrevistas                    las del propio candidato (por el correo de su cuenta)
+ *   POST /entrevistas/{id}/confirmar     COP le pide a BTP confirmar la asistencia
+ *
+ * El Centro (administrador, personal y especialistas) no ve estas entrevistas, y no se escriben
+ * en la bitácora: son un asunto entre la empresa y el candidato.
  */
 
-/** Rutas que usa BTP (sin sesión de COP; se protegen con la clave de integración). */
+/** Rutas que usa BTP (se protegen con la clave de integración, no con sesión). */
 fun Route.rutasIntegracionBtp() {
 
     put("/integracion/btp/entrevistas/{id}") {
@@ -43,63 +52,112 @@ fun Route.rutasIntegracionBtp() {
 
         val id = idDeLaRuta(call)
         val peticion = call.receive<EntrevistaBtpRequest>()
-        val limpia = validar(peticion)
 
-        EntrevistaBtpRepositorio.guardar(id, limpia, System.currentTimeMillis())
+        EntrevistaBtpRepositorio.guardar(id, validar(peticion), System.currentTimeMillis())
 
-        // Bitácora sin datos personales: solo el id y el estado
-        Bitacora.info("BTP envió la entrevista $id (${limpia.estado})")
-
-        call.respond(RespuestaOk(mensaje = "Entrevista $id guardada en COP."))
+        call.respond(HttpStatusCode.NoContent)
     }
 
     delete("/integracion/btp/entrevistas/{id}") {
         validarClaveDeBtp(call)
 
-        val id = idDeLaRuta(call)
-        EntrevistaBtpRepositorio.borrar(id)
-        Bitacora.info("BTP borró la entrevista $id")
+        EntrevistaBtpRepositorio.borrar(idDeLaRuta(call))
 
-        // Si no existía, también es correcto: el resultado es el mismo (ya no está)
+        // Si no existía, también es correcto: BTP puede repetir el envío
         call.respond(HttpStatusCode.NoContent)
     }
 }
 
-/** Ruta de la app (requiere sesión). */
+/** Rutas de la app (dentro de authenticate(SESION)). */
 fun Route.rutasEntrevistas() {
 
     get("/entrevistas") {
-        val usuario = call.usuarioActual()
+        val correo = correoDelCandidato(call.usuarioActual())
+        val ahora = Fechas.ahora()
 
-        // Solo pacientes con correo; el personal del Centro nunca ve entrevistas
-        if (usuario.rol != Roles.USUARIO || usuario.correo.isBlank()) {
-            call.respond(emptyList<EntrevistaDto>())
-            return@get
+        val todas = if (correo.isBlank()) emptyList() else EntrevistaBtpRepositorio.deCorreo(correo)
+
+        // Próximas: de ahora en adelante (la más cercana arriba). Anteriores: la más reciente arriba.
+        val proximas = todas.filter { !yaPaso(it, ahora) }
+        val anteriores = todas
+            .filter { yaPaso(it, ahora) }
+            .reversed()
+
+        call.respond(EntrevistasResponse(proximas = proximas, anteriores = anteriores))
+    }
+
+    post("/entrevistas/{id}/confirmar") {
+        val correo = correoDelCandidato(call.usuarioActual())
+        val id = idDeLaRuta(call)
+
+        // Solo el dueño de la entrevista; si no es suya, como si no existiera (y sin llamar a BTP)
+        if (correo.isBlank() || EntrevistaBtpRepositorio.correoDe(id) != correo) {
+            throw ErrorNegocio(HttpStatusCode.NotFound, "La entrevista no existe.")
         }
 
-        val hoy = Fechas.hoy()
-        val todas = EntrevistaBtpRepositorio.deCorreo(
-            correo = usuario.correo.trim().lowercase(),
-            desde = hoy.minusDays(30).toString()
-        )
+        if (Configuracion.btpClaveRetorno == null) {
+            throw ErrorNegocio(HttpStatusCode.ServiceUnavailable, "La confirmación con BTP no está configurada en COP.")
+        }
 
-        val hoyTexto = hoy.toString()
+        val ahora = System.currentTimeMillis()
 
-        // Primero las de hoy en adelante (las más cercanas arriba), después las pasadas (las más recientes arriba).
-        // Las canceladas solo se muestran si eran para hoy o después, para que el candidato se entere.
-        val proximas = todas.filter { it.fecha >= hoyTexto }
-        val pasadas = todas
-            .filter { it.fecha < hoyTexto && it.estado != "Cancelada" }
-            .sortedWith(compareByDescending<EntrevistaDto> { it.fecha }.thenByDescending { it.hora })
+        val respuesta = when (val resultado = ClienteBtp.confirmar(id, correo)) {
+            is ResultadoConfirmacion.Aceptada -> {
+                val estado = resultado.estado.takeIf { it in ValoresEntrevista.ESTADOS } ?: "Confirmada"
+                EntrevistaBtpRepositorio.cambiarEstado(id, estado, ahora)
+                ConfirmacionEntrevistaResponse(estado = estado, mensaje = resultado.mensaje)
+            }
 
-        call.respond(proximas + pasadas)
+            is ResultadoConfirmacion.NoExiste -> {
+                EntrevistaBtpRepositorio.borrar(id)
+                ConfirmacionEntrevistaResponse(estado = null, mensaje = resultado.mensaje, borrada = true)
+            }
+
+            is ResultadoConfirmacion.NoSePuede -> {
+                val estado = resultado.estado?.takeIf { it in ValoresEntrevista.ESTADOS }
+                if (estado != null) {
+                    EntrevistaBtpRepositorio.cambiarEstado(id, estado, ahora)
+                }
+                ConfirmacionEntrevistaResponse(
+                    estado = estado ?: EntrevistaBtpRepositorio.buscar(id)?.estado,
+                    mensaje = resultado.mensaje
+                )
+            }
+
+            ResultadoConfirmacion.Fallo -> {
+                throw ErrorNegocio(HttpStatusCode.BadGateway, "No se pudo confirmar ahora. Intenta más tarde.")
+            }
+        }
+
+        call.respond(respuesta)
     }
 }
 
-// ---------- Validaciones ----------
+// ---------- Apoyo ----------
+
+/** Solo pacientes: el Centro no ve entrevistas (403). Regresa el correo en minúsculas. */
+private fun correoDelCandidato(usuario: UsuarioDto): String {
+    if (usuario.rol != Roles.USUARIO) {
+        throw ErrorNegocio(HttpStatusCode.Forbidden, "Las entrevistas de trabajo solo las ve el propio candidato.")
+    }
+
+    return usuario.correo.trim().lowercase()
+}
+
+/** ¿La fecha y hora de la entrevista ya pasaron? (hora de Tulancingo) */
+private fun yaPaso(
+    e: EntrevistaDto,
+    ahora: LocalDateTime
+): Boolean {
+    val momento = runCatching {
+        LocalDateTime.of(LocalDate.parse(e.fecha), LocalTime.parse(e.hora))
+    }.getOrNull() ?: return false
+
+    return momento.isBefore(ahora)
+}
 
 private fun validarClaveDeBtp(call: ApplicationCall) {
-    val esperada = Configuracion.claveIntegracionBtp
+    val esperada = Configuracion.btpClaveIntegracion
         ?: throw ErrorNegocio(HttpStatusCode.ServiceUnavailable, "La integración con BTP no está configurada en COP.")
 
     val recibida = call.request.headers["X-Clave-Integracion"] ?: ""
@@ -143,28 +201,30 @@ private fun validar(e: EntrevistaBtpRequest): EntrevistaBtpRequest {
     if (!horaValida) {
         throw ErrorNegocio(HttpStatusCode.BadRequest, "La hora debe tener el formato HH:mm.")
     }
+    if (e.duracionMinutos !in 5..480) {
+        throw ErrorNegocio(HttpStatusCode.BadRequest, "La duración debe ser de 5 a 480 minutos.")
+    }
     if (e.modalidad !in ValoresEntrevista.MODALIDADES) {
-        throw ErrorNegocio(HttpStatusCode.BadRequest, "Modalidad no válida: ${e.modalidad.take(30)}.")
+        throw ErrorNegocio(HttpStatusCode.BadRequest, "Modalidad no válida.")
     }
     if (e.estado !in ValoresEntrevista.ESTADOS) {
-        throw ErrorNegocio(HttpStatusCode.BadRequest, "Estado no válido: ${e.estado.take(30)}.")
+        throw ErrorNegocio(HttpStatusCode.BadRequest, "Estado no válido.")
     }
 
     return e.copy(
-        correoCandidato = correo.take(150),
+        correoCandidato = correo.take(256),
         empresa = e.empresa.trim().take(150),
         puesto = e.puesto.trim().take(150),
-        duracionMinutos = e.duracionMinutos.coerceIn(5, 480),
-        lugar = e.lugar.trim().take(250),
+        lugar = e.lugar?.trim()?.take(250),
         enlace = soloWeb(e.enlace),
-        notas = e.notas.trim().take(500),
+        notas = e.notas?.trim()?.take(500),
         urlBtp = soloWeb(e.urlBtp)
     )
 }
 
 /** Solo enlaces http/https; cualquier otra cosa (ej. "javascript:") se guarda vacía. */
-private fun soloWeb(texto: String): String {
-    val limpio = texto.trim().take(400)
+private fun soloWeb(texto: String?): String {
+    val limpio = (texto ?: "").trim().take(400)
     val esWeb = limpio.startsWith("https://", ignoreCase = true) || limpio.startsWith("http://", ignoreCase = true)
 
     return if (esWeb) limpio else ""

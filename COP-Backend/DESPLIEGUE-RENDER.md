@@ -99,32 +99,28 @@ Cómo funciona la recuperación:
 
 ## 3.3 Integración con BTP: entrevistas de trabajo
 
-Cuando una empresa agenda una entrevista en **BTP (Bolsa de Trabajo Polígono)** y el candidato dio
-permiso, BTP la envía a COP y el candidato la ve en la app (**Entrevistas de trabajo**, solo lectura).
-La entrevista se agenda, cambia, confirma y cancela **solo en BTP**. El administrador, el personal y
-los especialistas de COP **no la ven**: es un asunto entre la empresa y el candidato.
+El detalle del contrato está en el `README.md` de la raíz (sección *Integración con BTP*). En Render:
 
-| Ruta | Quién | Qué hace |
-|---|---|---|
-| `PUT /integracion/btp/entrevistas/{id}` | BTP (encabezado `X-Clave-Integracion`) | Crea o actualiza la entrevista |
-| `DELETE /integracion/btp/entrevistas/{id}` | BTP | La borra (cancelada o sin permiso). Siempre 204 |
-| `GET /entrevistas` | Paciente con sesión | Sus entrevistas, por el **mismo correo** de su cuenta de BTP |
+1. `cop-backend` → **Environment** → agrega `BTP_CLAVE_INTEGRACION` y `BTP_CLAVE_RETORNO` con las claves
+   que pasó el equipo de BTP por un medio privado (las mismas que ellos ponen en `Cop__ClaveIntegracion`
+   y `Cop__ClaveRetorno`). **Save** (no hace falta *Save, rebuild and deploy*).
+2. `BTP_URL_BASE` ya viene en `render.yaml` (`https://btp-bolsa-trabajo-poligono.onrender.com`); si no
+   aparece, agrégala con ese valor.
+3. Las claves **nunca** se escriben en el código ni en GitHub.
 
-Configuración:
-1. Inventa una clave larga (40 letras y números al azar).
-2. Render → `cop-backend` → **Environment** → `CLAVE_INTEGRACION_BTP` = esa clave.
-3. En BTP (Render) la misma clave en `Cop__ClaveIntegracion`.
+Sin `BTP_CLAVE_INTEGRACION` → BTP recibe 503; clave incorrecta → 401; datos inválidos → 400; bien → 204.
+Sin `BTP_CLAVE_RETORNO` → *Confirmar asistencia* responde 503 y lo demás funciona igual.
 
-Respuestas: sin la variable → 503; clave incorrecta → 401; fecha, hora, modalidad o estado inválidos → 400.
-Los enlaces que no son `http(s)` se guardan vacíos. La bitácora solo registra el id y el estado (sin datos personales).
-
-Prueba rápida con curl (cambia LA-CLAVE):
+Prueba rápida con curl (cambia LA-CLAVE y el correo por el de un paciente; la fecha, por una futura):
 
 ```bash
-curl -X PUT https://cop-backend-30vg.onrender.com/integracion/btp/entrevistas/1 \
-  -H "X-Clave-Integracion: LA-CLAVE" -H "Content-Type: application/json" \
-  -d '{"correoCandidato":"correo@del.paciente","empresa":"Barbería El Patrón","puesto":"Barbero(a)","fecha":"2026-12-11","hora":"10:30","duracionMinutos":30,"modalidad":"Presencial","lugar":"Calle Ejemplo 123, Tulancingo","estado":"Programada","urlBtp":""}'
+curl -i -X PUT https://cop-backend-30vg.onrender.com/integracion/btp/entrevistas/1 \
+  -H "X-Clave-Integracion: LA-CLAVE" \
+  -H "Content-Type: application/json" \
+  -d '{"correoCandidato":"correo@del.paciente","empresa":"Barbería El Patrón","puesto":"Barbero(a)","fecha":"2026-12-11","hora":"10:30","duracionMinutos":30,"modalidad":"Presencial","lugar":"Calle Ejemplo 123, Tulancingo","enlace":null,"notas":null,"estado":"Programada","urlBtp":"https://btp-bolsa-trabajo-poligono.onrender.com"}'
 ```
+
+Debe responder `HTTP/1.1 204 No Content`.
 
 ## 4. Conectar la app
 

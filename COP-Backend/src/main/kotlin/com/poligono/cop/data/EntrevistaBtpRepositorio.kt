@@ -4,7 +4,10 @@ import com.poligono.cop.models.EntrevistaBtpRequest
 import com.poligono.cop.models.EntrevistaDto
 import java.sql.ResultSet
 
-/** Entrevistas de trabajo que llegan de BTP (tabla entrevistas_btp). */
+/**
+ * Entrevistas de trabajo que llegan de BTP (tabla entrevistas_btp).
+ * Solo las consulta el propio candidato; el Centro no las ve.
+ */
 object EntrevistaBtpRepositorio {
 
     private fun mapear(rs: ResultSet): EntrevistaDto {
@@ -24,7 +27,10 @@ object EntrevistaBtpRepositorio {
         )
     }
 
-    /** Crea la entrevista o, si ya existe ese id de BTP, la actualiza (nunca la duplica). */
+    /**
+     * Crea la entrevista o, si ya existe ese id de BTP, la actualiza (nunca la duplica).
+     * Se guarda aunque todavía no exista una cuenta con ese correo.
+     */
     fun guardar(
         idBtp: Int,
         e: EntrevistaBtpRequest,
@@ -38,7 +44,7 @@ object EntrevistaBtpRepositorio {
                 UPDATE entrevistas_btp SET
                     correo_candidato = ?, empresa = ?, puesto = ?, fecha = ?, hora = ?,
                     duracion_minutos = ?, modalidad = ?, lugar = ?, enlace = ?, notas = ?,
-                    estado = ?, url_btp = ?, recibida = ?
+                    estado = ?, url_btp = ?, actualizado = ?
                 WHERE id_btp = ?
                 """.trimIndent(),
                 e.correoCandidato,
@@ -48,11 +54,11 @@ object EntrevistaBtpRepositorio {
                 e.hora,
                 e.duracionMinutos,
                 e.modalidad,
-                e.lugar,
-                e.enlace,
-                e.notas,
+                e.lugar ?: "",
+                e.enlace ?: "",
+                e.notas ?: "",
                 e.estado,
-                e.urlBtp,
+                e.urlBtp ?: "",
                 ahora,
                 idBtp
             )
@@ -61,7 +67,7 @@ object EntrevistaBtpRepositorio {
                 """
                 INSERT INTO entrevistas_btp
                     (id_btp, correo_candidato, empresa, puesto, fecha, hora, duracion_minutos,
-                     modalidad, lugar, enlace, notas, estado, url_btp, recibida)
+                     modalidad, lugar, enlace, notas, estado, url_btp, actualizado)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """.trimIndent(),
                 idBtp,
@@ -72,11 +78,11 @@ object EntrevistaBtpRepositorio {
                 e.hora,
                 e.duracionMinutos,
                 e.modalidad,
-                e.lugar,
-                e.enlace,
-                e.notas,
+                e.lugar ?: "",
+                e.enlace ?: "",
+                e.notas ?: "",
                 e.estado,
-                e.urlBtp,
+                e.urlBtp ?: "",
                 ahora
             )
         }
@@ -87,15 +93,38 @@ object EntrevistaBtpRepositorio {
         return BaseDatos.ejecutar("DELETE FROM entrevistas_btp WHERE id_btp = ?", idBtp)
     }
 
-    /** Entrevistas de un correo desde [desde] (AAAA-MM-DD) en adelante. El correo ya viene en minúsculas. */
-    fun deCorreo(
-        correo: String,
-        desde: String
-    ): List<EntrevistaDto> {
+    /** Correo (en minúsculas) del candidato de esa entrevista, o null si no existe. */
+    fun correoDe(idBtp: Int): String? {
+        return BaseDatos.consultar("SELECT correo_candidato FROM entrevistas_btp WHERE id_btp = ?", idBtp) {
+            it.getString("correo_candidato")
+        }.firstOrNull()
+    }
+
+    fun buscar(idBtp: Int): EntrevistaDto? {
+        return BaseDatos.consultar("SELECT * FROM entrevistas_btp WHERE id_btp = ?", idBtp) {
+            mapear(it)
+        }.firstOrNull()
+    }
+
+    /** Guarda el estado que respondió BTP (COP nunca lo cambia por su cuenta). */
+    fun cambiarEstado(
+        idBtp: Int,
+        estado: String,
+        ahora: Long
+    ) {
+        BaseDatos.ejecutar(
+            "UPDATE entrevistas_btp SET estado = ?, actualizado = ? WHERE id_btp = ?",
+            estado,
+            ahora,
+            idBtp
+        )
+    }
+
+    /** Todas las entrevistas de un correo (ya en minúsculas), ordenadas por fecha y hora. */
+    fun deCorreo(correo: String): List<EntrevistaDto> {
         return BaseDatos.consultar(
-            "SELECT * FROM entrevistas_btp WHERE correo_candidato = ? AND fecha >= ? ORDER BY fecha, hora",
-            correo,
-            desde
+            "SELECT * FROM entrevistas_btp WHERE correo_candidato = ? ORDER BY fecha, hora",
+            correo
         ) { mapear(it) }
     }
 }

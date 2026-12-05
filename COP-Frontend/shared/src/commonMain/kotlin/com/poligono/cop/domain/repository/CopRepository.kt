@@ -4,7 +4,7 @@ import com.poligono.cop.domain.model.Cita
 import com.poligono.cop.domain.model.Configuracion
 import com.poligono.cop.domain.model.FechaDisponible
 import com.poligono.cop.domain.model.Horario
-import com.poligono.cop.domain.model.Entrevista
+import com.poligono.cop.domain.model.MisEntrevistas
 import com.poligono.cop.domain.model.Notificacion
 import com.poligono.cop.domain.model.Paciente
 import com.poligono.cop.domain.model.Poligono
@@ -41,8 +41,9 @@ interface CopRepository {
     suspend fun actualizarCorreo(correo: String): Result<Usuario>
     suspend fun cambiarContrasena(actual: String, nueva: String): Result<String>
 
-    // Integración con BTP: entrevistas de trabajo del propio candidato (solo lectura)
-    suspend fun obtenerEntrevistas(): Result<List<Entrevista>>
+    // Integración con BTP: entrevistas de trabajo del propio candidato
+    suspend fun obtenerEntrevistas(): Result<MisEntrevistas>
+    suspend fun confirmarEntrevista(id: Int): Result<String>
 
     // Pacientes sin correo: el personal les da una contraseña temporal
     suspend fun buscarPacientes(texto: String): Result<List<Paciente>>

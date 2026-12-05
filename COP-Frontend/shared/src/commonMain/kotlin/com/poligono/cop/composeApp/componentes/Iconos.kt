@@ -171,6 +171,24 @@ object Iconos {
         )
     }
 
+    val Video: ImageVector by lazy {
+        icono(
+            "video",
+            rectangulo(2f, 6f, 14f, 12f, 2f),
+            "M16 10l6 -3v10l-6 -3z"
+        )
+    }
+
+    val Edificio: ImageVector by lazy {
+        icono(
+            "edificio",
+            "M4 21V5a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v16",
+            "M16 9h3a1 1 0 0 1 1 1v11",
+            "M3 21h18",
+            "M8 7h4M8 11h4M8 15h4"
+        )
+    }
+
     val Lista: ImageVector by lazy {
         icono(
             "lista",
@@ -199,6 +217,7 @@ fun iconoDeMenu(emoji: String): ImageVector? {
         "👤" -> Iconos.Usuario
         "👥" -> Iconos.Pacientes
         "💼" -> Iconos.Maletin
+        "🏢" -> Iconos.Edificio
         else -> null
     }
 }

@@ -1,5 +1,10 @@
 package com.poligono.cop.composeApp.pantallas
 
+import com.poligono.cop.plataforma.abrirEnlace
+import com.poligono.cop.domain.util.EnlacesExternos
+import com.poligono.cop.composeApp.tema.DoradoClaro
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -424,10 +429,14 @@ fun LoginScreen(
                         }
                     }
 
+                    // ---------- Enlace a BTP (Bolsa de Trabajo Polígono, del mismo Centro) ----------
+                    Spacer(Modifier.height(10.dp))
+                    TarjetaBtp()
+
                     // ---------- Versión de la app y plataforma donde corre ----------
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = "VERSIÓN 1.4 · ${nombreDispositivo().uppercase()}",
+                        text = "VERSIÓN 1.5 · ${nombreDispositivo().uppercase()}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.outline,
                         textAlign = TextAlign.Center,
@@ -466,5 +475,41 @@ private fun Modifier.greca(): Modifier = drawBehind {
             x += paso
         }
         y += paso
+    }
+}
+
+/** Tarjeta "Bolsa de Trabajo (BTP)": abre la web de empleo del Centro en el navegador. */
+@Composable
+fun TarjetaBtp() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .border(1.dp, DoradoOscuro.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+            .background(DoradoClaro)
+            .clickable { abrirEnlace(EnlacesExternos.BTP) }
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Iconos.Maletin,
+            contentDescription = null,
+            tint = DoradoOscuro,
+            modifier = Modifier.size(28.dp)
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "Bolsa de Trabajo (BTP)",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Text(
+                text = "Busca empleo cerca de ti en la bolsa de trabajo del Centro",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
     }
 }

@@ -60,9 +60,15 @@ object Configuracion {
     val correoRemitente: String? = variable("CORREO_REMITENTE")
     val nombreRemitente: String = variable("NOMBRE_REMITENTE") ?: "Centro de Desarrollo Comunitario Polígono Guadalupe"
 
-    // Integración con BTP: clave que BTP manda en "X-Clave-Integracion" (la misma se pone en BTP).
-    // Sin ella, la integración está apagada. Es "var" solo para que las pruebas puedan ponerla.
-    var claveIntegracionBtp: String? = variable("CLAVE_INTEGRACION_BTP")
+    // Integración con BTP (Bolsa de Trabajo Polígono). Las claves las genera el equipo de BTP y
+    // deben ser IGUALES aquí y en BTP (Cop__ClaveIntegracion y Cop__ClaveRetorno). Nunca en GitHub.
+    // Son "var" solo para que las pruebas puedan ponerlas.
+    //   BTP_CLAVE_INTEGRACION: BTP -> COP, encabezado X-Clave-Integracion (manda entrevistas)
+    //   BTP_CLAVE_RETORNO:     COP -> BTP, encabezado X-Clave-Retorno (pide confirmar asistencia)
+    //   BTP_URL_BASE:          dirección de BTP
+    var btpClaveIntegracion: String? = variable("BTP_CLAVE_INTEGRACION")
+    var btpClaveRetorno: String? = variable("BTP_CLAVE_RETORNO")
+    var btpUrlBase: String = variable("BTP_URL_BASE") ?: "https://btp-bolsa-trabajo-poligono.onrender.com"
 
     private fun variable(nombre: String): String? = System.getenv(nombre)?.takeIf { it.isNotBlank() }
 

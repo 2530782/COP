@@ -129,11 +129,20 @@ object Esquema {
         )
 
         // Integración con BTP: entrevistas de trabajo (solo las ve el propio candidato)
+        // Una primera versión de la tabla tenía la columna "recibida"; si existe, se vuelve a crear
+        // (son solo copias de BTP: BTP las vuelve a mandar cuando cambian).
+        val tablaVieja = BaseDatos.entero(
+            "SELECT COUNT(*) FROM information_schema.columns WHERE table_name = 'entrevistas_btp' AND column_name = 'recibida'"
+        ) > 0
+        if (tablaVieja) {
+            BaseDatos.ejecutar("DROP TABLE entrevistas_btp")
+        }
+
         BaseDatos.ejecutar(
             """
             CREATE TABLE IF NOT EXISTS entrevistas_btp (
                 id_btp INTEGER PRIMARY KEY,
-                correo_candidato VARCHAR(150) NOT NULL,
+                correo_candidato VARCHAR(256) NOT NULL,
                 empresa VARCHAR(150) NOT NULL,
                 puesto VARCHAR(150) NOT NULL,
                 fecha VARCHAR(10) NOT NULL,
@@ -145,7 +154,7 @@ object Esquema {
                 notas VARCHAR(500) NOT NULL DEFAULT '',
                 estado VARCHAR(20) NOT NULL,
                 url_btp VARCHAR(400) NOT NULL DEFAULT '',
-                recibida BIGINT NOT NULL
+                actualizado BIGINT NOT NULL
             )
             """.trimIndent()
         )

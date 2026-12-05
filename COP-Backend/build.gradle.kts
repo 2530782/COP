@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "com.poligono.cop"
-version = "1.3.0"
+version = "1.5.0"
 
 application {
     // Clase que contiene fun main(): el archivo Application.kt se compila como "ApplicationKt"
@@ -26,7 +26,10 @@ dependencies {
     implementation(libs.h2)                              // base de datos local (archivo datos/cop.mv.db)
     implementation(libs.postgresql)                      // base de datos en Render
     implementation(libs.openpdf)                         // exportar agenda en PDF (COP-RI-07)
+    implementation(libs.ktor.client.core)                // cliente HTTP: COP -> BTP (confirmar entrevista)
+    implementation(libs.ktor.client.cio)                 // motor del cliente HTTP
 
     testImplementation(libs.ktor.server.testHost)
     testImplementation(libs.kotlin.testJunit)
+    testImplementation(libs.ktor.client.mock)            // BTP simulado en las pruebas
 }

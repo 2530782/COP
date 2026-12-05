@@ -89,6 +89,10 @@ class CopApi(
     suspend fun entrevistas(): HttpResponse =
         client.get("$baseUrl/entrevistas") { conToken() }
 
+    /** COP le pide a BTP confirmar la asistencia (puede tardar hasta un minuto si BTP está dormido). */
+    suspend fun confirmarEntrevista(id: Int): HttpResponse =
+        client.post("$baseUrl/entrevistas/$id/confirmar") { conToken() }
+
     // ---------- Pacientes (administrador y personal) ----------
 
     suspend fun pacientes(buscar: String): HttpResponse =

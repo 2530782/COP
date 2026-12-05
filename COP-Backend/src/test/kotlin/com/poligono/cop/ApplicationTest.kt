@@ -5,6 +5,8 @@ import com.poligono.cop.data.Esquema
 import com.poligono.cop.models.Roles
 import com.poligono.cop.seguridad.Contrasenas
 import com.poligono.cop.services.AuthService
+import com.poligono.cop.services.ClienteBtp
+import io.ktor.client.engine.mock.respond
 import com.poligono.cop.services.ResultadoLogin
 import io.ktor.client.HttpClient
 import io.ktor.client.request.delete
@@ -495,7 +497,22 @@ class ApplicationTest {
 
     // ---------- Integración con BTP: entrevistas de trabajo ----------
 
-    private val claveBtp = "clave-de-prueba-btp"
+    private val claveBtp = "clave-integracion-de-prueba"
+    private val claveRetorno = "clave-retorno-de-prueba"
+
+    /** Pone las claves de BTP (y quita el BTP simulado de pruebas anteriores). */
+    private fun configurarBtp() {
+        Configuracion.btpClaveIntegracion = claveBtp
+        Configuracion.btpClaveRetorno = claveRetorno
+        Configuracion.btpUrlBase = "https://btp.prueba"
+        ClienteBtp.motorPruebas = null
+    }
+
+    private fun limpiarBtp() {
+        Configuracion.btpClaveIntegracion = null
+        Configuracion.btpClaveRetorno = null
+        ClienteBtp.motorPruebas = null
+    }
 
     /** Entrevista como la manda BTP; [fecha] por defecto: mañana (hora de Tulancingo). */
     private fun entrevistaJson(
@@ -503,14 +520,14 @@ class ApplicationTest {
         fecha: String = com.poligono.cop.services.Fechas.hoy().plusDays(1).toString(),
         hora: String = "10:30",
         estado: String = "Programada",
-        enlace: String = ""
+        enlace: String = "null"
     ): String {
         return """
             {"correoCandidato":"$correo","empresa":"Barbería El Patrón","puesto":"Barbero(a) - medio tiempo",
              "fecha":"$fecha","hora":"$hora","duracionMinutos":30,"modalidad":"Presencial",
-             "lugar":"Calle Ejemplo 123, Tulancingo","enlace":"$enlace",
-             "notas":"Trae tu kit de corte","estado":"$estado",
-             "urlBtp":"https://btp.ejemplo.mx/Postulaciones/Entrevista/7"}
+             "lugar":"Calle Ejemplo 123, Tulancingo","enlace":$enlace,
+             "notas":null,"estado":"$estado",
+             "urlBtp":"https://btp.prueba/Postulaciones/Entrevista/7"}
         """.trimIndent()
     }
 
@@ -540,128 +557,293 @@ class ApplicationTest {
         return token(cliente, username, "Paciente2026!")
     }
 
+    private suspend fun misEntrevistas(
+        cliente: HttpClient,
+        token: String
+    ): kotlinx.serialization.json.JsonObject {
+        val texto = cliente.get("/entrevistas") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+        }.bodyAsText()
+        return Json.parseToJsonElement(texto).jsonObject
+    }
+
     @Test
-    fun entrevistasSinClaveConfiguradaResponde503() = testApplication {
+    fun recepcionSinClaveOConClaveIncorrectaResponde401() = testApplication {
         val url = baseNueva()
-        Configuracion.claveIntegracionBtp = null
+        configurarBtp()
+        application { module(url) }
+
+        assertEquals(HttpStatusCode.Unauthorized, enviarEntrevista(client, 7, entrevistaJson(), clave = null))
+        assertEquals(HttpStatusCode.Unauthorized, enviarEntrevista(client, 7, entrevistaJson(), clave = "otra"))
+        // La clave de RETORNO no sirve para mandar entrevistas
+        assertEquals(HttpStatusCode.Unauthorized, enviarEntrevista(client, 7, entrevistaJson(), clave = claveRetorno))
+
+        limpiarBtp()
+    }
+
+    @Test
+    fun recepcionSinClaveConfiguradaResponde503() = testApplication {
+        val url = baseNueva()
+        limpiarBtp()
         application { module(url) }
 
         assertEquals(HttpStatusCode.ServiceUnavailable, enviarEntrevista(client, 7, entrevistaJson()))
     }
 
     @Test
-    fun entrevistasConClaveIncorrectaResponde401() = testApplication {
+    fun putCreaYUnSegundoPutActualizaSinDuplicar() = testApplication {
         val url = baseNueva()
-        Configuracion.claveIntegracionBtp = claveBtp
-        application { module(url) }
-
-        assertEquals(HttpStatusCode.Unauthorized, enviarEntrevista(client, 7, entrevistaJson(), clave = "otra"))
-        assertEquals(HttpStatusCode.Unauthorized, enviarEntrevista(client, 7, entrevistaJson(), clave = null))
-
-        Configuracion.claveIntegracionBtp = null
-    }
-
-    @Test
-    fun elCandidatoVeSuEntrevistaYSeActualizaSinDuplicarse() = testApplication {
-        val url = baseNueva()
-        Configuracion.claveIntegracionBtp = claveBtp
+        configurarBtp()
         application { module(url) }
         client.get("/")
 
         // El correo se compara sin distinguir mayúsculas
         val tokenDaniela = pacienteConCorreo(client, "daniela", "Daniela@Ejemplo.com")
 
-        assertEquals(HttpStatusCode.OK, enviarEntrevista(client, 7, entrevistaJson()))
-        assertEquals(HttpStatusCode.OK, enviarEntrevista(client, 7, entrevistaJson(estado = "Confirmada")))
+        assertEquals(HttpStatusCode.NoContent, enviarEntrevista(client, 7, entrevistaJson()))
+        assertEquals(HttpStatusCode.NoContent, enviarEntrevista(client, 7, entrevistaJson(estado = "Confirmada")))
 
-        val lista = Json.parseToJsonElement(
-            client.get("/entrevistas") {
-                header(HttpHeaders.Authorization, "Bearer $tokenDaniela")
-            }.bodyAsText()
-        ).jsonArray
+        val proximas = misEntrevistas(client, tokenDaniela)["proximas"]!!.jsonArray
+        assertEquals(1, proximas.size)
+        assertEquals("Confirmada", proximas[0].jsonObject["estado"]!!.jsonPrimitive.content)
 
-        assertEquals(1, lista.size)
-        assertEquals("Confirmada", lista[0].jsonObject["estado"]!!.jsonPrimitive.content)
-        assertEquals("Barbería El Patrón", lista[0].jsonObject["empresa"]!!.jsonPrimitive.content)
-
-        Configuracion.claveIntegracionBtp = null
+        limpiarBtp()
     }
 
     @Test
-    fun borrarEntrevistaYBorrarUnaQueNoExisteResponden204() = testApplication {
+    fun seGuardaAunqueTodaviaNoExistaLaCuentaYSeSeparanProximasYAnteriores() = testApplication {
         val url = baseNueva()
-        Configuracion.claveIntegracionBtp = claveBtp
+        configurarBtp()
+        application { module(url) }
+        client.get("/")
+
+        // BTP manda antes de que Daniela tenga cuenta en COP
+        val ayer = com.poligono.cop.services.Fechas.hoy().minusDays(1).toString()
+        enviarEntrevista(client, 7, entrevistaJson())
+        enviarEntrevista(client, 8, entrevistaJson(fecha = ayer, estado = "Realizada"))
+
+        val tokenDaniela = pacienteConCorreo(client, "daniela", "daniela@ejemplo.com")
+        val respuesta = misEntrevistas(client, tokenDaniela)
+
+        assertEquals(1, respuesta["proximas"]!!.jsonArray.size)
+        assertEquals(1, respuesta["anteriores"]!!.jsonArray.size)
+
+        limpiarBtp()
+    }
+
+    @Test
+    fun deleteBorraYRepetidoSigueRespondiendo204() = testApplication {
+        val url = baseNueva()
+        configurarBtp()
         application { module(url) }
         client.get("/")
         val tokenDaniela = pacienteConCorreo(client, "daniela", "daniela@ejemplo.com")
-
         enviarEntrevista(client, 7, entrevistaJson())
 
-        val borrada = client.delete("/integracion/btp/entrevistas/7") {
-            header("X-Clave-Integracion", claveBtp)
+        repeat(2) {
+            val respuesta = client.delete("/integracion/btp/entrevistas/7") {
+                header("X-Clave-Integracion", claveBtp)
+            }
+            assertEquals(HttpStatusCode.NoContent, respuesta.status)
         }
-        val inexistente = client.delete("/integracion/btp/entrevistas/999") {
-            header("X-Clave-Integracion", claveBtp)
-        }
-        assertEquals(HttpStatusCode.NoContent, borrada.status)
-        assertEquals(HttpStatusCode.NoContent, inexistente.status)
 
-        val lista = client.get("/entrevistas") {
-            header(HttpHeaders.Authorization, "Bearer $tokenDaniela")
-        }.bodyAsText()
-        assertEquals(0, Json.parseToJsonElement(lista).jsonArray.size)
+        assertEquals(0, misEntrevistas(client, tokenDaniela)["proximas"]!!.jsonArray.size)
 
-        Configuracion.claveIntegracionBtp = null
+        limpiarBtp()
     }
 
     @Test
-    fun entrevistaConDatosInvalidosResponde400YEnlacesNoWebSeDescartan() = testApplication {
+    fun jsonIncompletoOFechaMalFormadaResponde400() = testApplication {
         val url = baseNueva()
-        Configuracion.claveIntegracionBtp = claveBtp
+        configurarBtp()
         application { module(url) }
-        client.get("/")
-        val tokenDaniela = pacienteConCorreo(client, "daniela", "daniela@ejemplo.com")
 
-        assertEquals(HttpStatusCode.BadRequest, enviarEntrevista(client, 7, entrevistaJson(fecha = "11/12/2026")))
+        assertEquals(HttpStatusCode.BadRequest, enviarEntrevista(client, 7, """{"correoCandidato":"a@b.com"}"""))
+        assertEquals(HttpStatusCode.BadRequest, enviarEntrevista(client, 7, entrevistaJson(fecha = "15/12/2026")))
         assertEquals(HttpStatusCode.BadRequest, enviarEntrevista(client, 7, entrevistaJson(hora = "25:00")))
         assertEquals(HttpStatusCode.BadRequest, enviarEntrevista(client, 7, entrevistaJson(estado = "Rara")))
 
-        // Un enlace "javascript:" se guarda vacío
-        assertEquals(HttpStatusCode.OK, enviarEntrevista(client, 8, entrevistaJson(enlace = "javascript:alert(1)")))
-        val lista = client.get("/entrevistas") {
-            header(HttpHeaders.Authorization, "Bearer $tokenDaniela")
-        }.bodyAsText()
-        assertTrue(!lista.contains("javascript"))
-
-        Configuracion.claveIntegracionBtp = null
+        limpiarBtp()
     }
 
     @Test
-    fun nadieMasVeLasEntrevistasDelCandidato() = testApplication {
+    fun enlaceQueNoEsWebSeGuardaVacio() = testApplication {
         val url = baseNueva()
-        Configuracion.claveIntegracionBtp = claveBtp
+        configurarBtp()
+        application { module(url) }
+        client.get("/")
+        val tokenDaniela = pacienteConCorreo(client, "daniela", "daniela@ejemplo.com")
+
+        enviarEntrevista(client, 7, entrevistaJson(enlace = "\"javascript:alert(1)\""))
+
+        assertTrue(!misEntrevistas(client, tokenDaniela).toString().contains("javascript"))
+
+        limpiarBtp()
+    }
+
+    @Test
+    fun cadaUsuarioSoloVeLasDeSuCorreoYElCentroRecibe403() = testApplication {
+        val url = baseNueva()
+        configurarBtp()
         application { module(url) }
         client.get("/")
         pacienteConCorreo(client, "daniela", "daniela@ejemplo.com")
-        val tokenOtro = pacienteConCorreo(client, "luis", "luis@ejemplo.com")
-        val tokenPersonal = token(client, "personal", "Personal2026!")
-        val tokenAdmin = token(client, "admin", "Admin2026!")
-
-        // Aunque el personal tuviera el mismo correo, el Centro nunca ve entrevistas
-        BaseDatos.ejecutar("UPDATE usuarios SET correo = ? WHERE username = ?", "daniela@ejemplo.com", "personal")
-
+        val tokenLuis = pacienteConCorreo(client, "luis", "luis@ejemplo.com")
         enviarEntrevista(client, 7, entrevistaJson())
 
-        for (token in listOf(tokenOtro, tokenPersonal, tokenAdmin)) {
-            val lista = client.get("/entrevistas") {
-                header(HttpHeaders.Authorization, "Bearer $token")
-            }.bodyAsText()
-            assertEquals(0, Json.parseToJsonElement(lista).jsonArray.size)
+        assertEquals(0, misEntrevistas(client, tokenLuis)["proximas"]!!.jsonArray.size)
+
+        val cuentasDelCentro = listOf(
+            "admin" to "Admin2026!",
+            "personal" to "Personal2026!",
+            "fisio" to "Especialista2026!"
+        )
+        for ((usuario, clave) in cuentasDelCentro) {
+            val respuesta = client.get("/entrevistas") {
+                header(HttpHeaders.Authorization, "Bearer ${token(client, usuario, clave)}")
+            }
+            assertEquals(HttpStatusCode.Forbidden, respuesta.status)
         }
 
-        // Sin sesión: 401
         assertEquals(HttpStatusCode.Unauthorized, client.get("/entrevistas").status)
 
-        Configuracion.claveIntegracionBtp = null
+        limpiarBtp()
+    }
+
+    // ---------- Confirmar asistencia (COP -> BTP, con BTP simulado) ----------
+
+    /** BTP simulado: responde [estado] HTTP con el cuerpo dado y guarda lo que recibió. */
+    private class BtpSimulado(
+        val estadoHttp: HttpStatusCode,
+        val cuerpo: String
+    ) {
+        var llamadas = 0
+        var claveRecibida: String? = null
+        var cuerpoRecibido: String = ""
+        var urlRecibida: String = ""
+
+        val motor = io.ktor.client.engine.mock.MockEngine { peticion ->
+            llamadas++
+            claveRecibida = peticion.headers["X-Clave-Retorno"]
+            urlRecibida = peticion.url.toString()
+            cuerpoRecibido = (peticion.body as io.ktor.http.content.TextContent).text
+            respond(
+                content = cuerpo,
+                status = estadoHttp,
+                headers = io.ktor.http.headersOf(HttpHeaders.ContentType, "application/json")
+            )
+        }
+    }
+
+    private suspend fun confirmar(
+        cliente: HttpClient,
+        token: String,
+        id: Int = 7
+    ): io.ktor.client.statement.HttpResponse {
+        return cliente.post("/entrevistas/$id/confirmar") {
+            header(HttpHeaders.Authorization, "Bearer $token")
+        }
+    }
+
+    @Test
+    fun confirmarMandaABtpLaClaveDeRetornoYElCorreoYGuardaConfirmada() = testApplication {
+        val url = baseNueva()
+        configurarBtp()
+        val btp = BtpSimulado(HttpStatusCode.OK, """{"estado":"Confirmada","mensaje":"Asistencia confirmada."}""")
+        ClienteBtp.motorPruebas = btp.motor
+        application { module(url) }
+        client.get("/")
+        val tokenDaniela = pacienteConCorreo(client, "daniela", "Daniela@Ejemplo.com")
+        enviarEntrevista(client, 7, entrevistaJson())
+
+        val respuesta = confirmar(client, tokenDaniela)
+
+        assertEquals(HttpStatusCode.OK, respuesta.status)
+        assertEquals(claveRetorno, btp.claveRecibida)
+        assertEquals("https://btp.prueba/integracion/cop/entrevistas/7/confirmar", btp.urlRecibida)
+        assertTrue(btp.cuerpoRecibido.contains("\"correoCandidato\":\"daniela@ejemplo.com\""))
+
+        val proximas = misEntrevistas(client, tokenDaniela)["proximas"]!!.jsonArray
+        assertEquals("Confirmada", proximas[0].jsonObject["estado"]!!.jsonPrimitive.content)
+
+        // BTP después manda el PUT con "Confirmada": el upsert lo acepta
+        assertEquals(HttpStatusCode.NoContent, enviarEntrevista(client, 7, entrevistaJson(estado = "Confirmada")))
+
+        limpiarBtp()
+    }
+
+    @Test
+    fun siBtpRespondeQueNoExisteSeBorraLaCopia() = testApplication {
+        val url = baseNueva()
+        configurarBtp()
+        ClienteBtp.motorPruebas = BtpSimulado(HttpStatusCode.NotFound, """{"estado":null,"mensaje":"Ya no existe."}""").motor
+        application { module(url) }
+        client.get("/")
+        val tokenDaniela = pacienteConCorreo(client, "daniela", "daniela@ejemplo.com")
+        enviarEntrevista(client, 7, entrevistaJson())
+
+        val respuesta = confirmar(client, tokenDaniela)
+
+        assertEquals(HttpStatusCode.OK, respuesta.status)
+        assertTrue(respuesta.bodyAsText().contains("\"borrada\": true") || respuesta.bodyAsText().contains("\"borrada\":true"))
+        assertEquals(0, misEntrevistas(client, tokenDaniela)["proximas"]!!.jsonArray.size)
+
+        limpiarBtp()
+    }
+
+    @Test
+    fun siBtpRespondeConflictoSeGuardaElEstadoQueManda() = testApplication {
+        val url = baseNueva()
+        configurarBtp()
+        ClienteBtp.motorPruebas = BtpSimulado(HttpStatusCode.Conflict, """{"estado":"Cancelada","mensaje":"La empresa la canceló."}""").motor
+        application { module(url) }
+        client.get("/")
+        val tokenDaniela = pacienteConCorreo(client, "daniela", "daniela@ejemplo.com")
+        enviarEntrevista(client, 7, entrevistaJson())
+
+        assertEquals(HttpStatusCode.OK, confirmar(client, tokenDaniela).status)
+
+        val proximas = misEntrevistas(client, tokenDaniela)["proximas"]!!.jsonArray
+        assertEquals("Cancelada", proximas[0].jsonObject["estado"]!!.jsonPrimitive.content)
+
+        limpiarBtp()
+    }
+
+    @Test
+    fun siBtpNoRespondeNoSeCambiaNada() = testApplication {
+        val url = baseNueva()
+        configurarBtp()
+        ClienteBtp.motorPruebas = io.ktor.client.engine.mock.MockEngine {
+            throw java.io.IOException("BTP no responde")
+        }
+        application { module(url) }
+        client.get("/")
+        val tokenDaniela = pacienteConCorreo(client, "daniela", "daniela@ejemplo.com")
+        enviarEntrevista(client, 7, entrevistaJson())
+
+        assertEquals(HttpStatusCode.BadGateway, confirmar(client, tokenDaniela).status)
+
+        val proximas = misEntrevistas(client, tokenDaniela)["proximas"]!!.jsonArray
+        assertEquals("Programada", proximas[0].jsonObject["estado"]!!.jsonPrimitive.content)
+
+        limpiarBtp()
+    }
+
+    @Test
+    fun confirmarUnaEntrevistaDeOtroCorreoDa404SinLlamarABtp() = testApplication {
+        val url = baseNueva()
+        configurarBtp()
+        val btp = BtpSimulado(HttpStatusCode.OK, """{"estado":"Confirmada","mensaje":"ok"}""")
+        ClienteBtp.motorPruebas = btp.motor
+        application { module(url) }
+        client.get("/")
+        pacienteConCorreo(client, "daniela", "daniela@ejemplo.com")
+        val tokenLuis = pacienteConCorreo(client, "luis", "luis@ejemplo.com")
+        enviarEntrevista(client, 7, entrevistaJson())
+
+        assertEquals(HttpStatusCode.NotFound, confirmar(client, tokenLuis).status)
+        assertEquals(0, btp.llamadas)
+
+        limpiarBtp()
     }
 }

@@ -36,6 +36,8 @@ import com.poligono.cop.domain.model.EstadoCita
 import com.poligono.cop.domain.model.Usuario
 import com.poligono.cop.domain.util.FechasApp
 import com.poligono.cop.plataforma.agregarAlCalendario
+import com.poligono.cop.domain.util.EnlacesExternos
+import com.poligono.cop.plataforma.abrirEnlace
 import com.poligono.cop.ui.EntrevistasViewModel
 import com.poligono.cop.ui.PanelViewModel
 
@@ -74,7 +76,7 @@ fun PanelUsuarioScreen(
     val activas = estado.citas.filter { it.estado.activa && it.fecha >= hoy }
     val historial = estado.citas - activas.toSet()
     val proximas24h = Avisos.citasProximas(estado.citas)
-    val entrevistas24h = Avisos.entrevistasProximas(estadoEntrevistas.entrevistas)
+    val entrevistas24h = Avisos.entrevistasProximas(estadoEntrevistas.proximas)
 
     // Se revisa de nuevo cada vez que el panel se actualiza (por ejemplo, al regresar de Mi cuenta)
     val sinCorreo = remember(estado.citas) {
@@ -138,6 +140,11 @@ fun PanelUsuarioScreen(
                         icono = "💼",
                         texto = "Entrevistas de trabajo",
                         onClick = { onNavegar(Pantalla.Entrevistas(usuario)) }
+                    ),
+                    OpcionMenu(
+                        icono = "🏢",
+                        texto = "Bolsa de Trabajo (BTP)",
+                        onClick = { abrirEnlace(EnlacesExternos.BTP) }
                     ),
                     OpcionMenu(
                         icono = "👤",

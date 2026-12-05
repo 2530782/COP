@@ -102,6 +102,54 @@ Pantalla **Polígonos cercanos (GPS)** (desde el login o desde cualquier panel):
 | COP-RE-01 Agregar servicios sin cambiar código | `CatalogoScreen` |
 | COP-RS-06 Bitácora, COP-RS-07 reporte de fallas | tabla `bitacora` + `CallLogging`, `AyudaScreen` |
 
+## Integración con BTP (Bolsa de Trabajo Polígono)
+
+BTP es la web de empleo del mismo Centro. Las dos plataformas se conectan así:
+
+- **Enlace a BTP**: tarjeta *Bolsa de Trabajo (BTP)* en el inicio de sesión y en el menú del paciente
+  (abre https://btp-bolsa-trabajo-poligono.onrender.com).
+- **Entrevistas de trabajo** (solo pacientes): cuando una empresa agenda una entrevista en BTP y el
+  candidato activó en BTP *"Mostrar mis entrevistas en la app COP del Centro"*, BTP la manda a COP y el
+  candidato la ve en la app. Se enlazan por el **mismo correo** en las dos cuentas.
+- Desde COP el candidato solo puede **Confirmar asistencia** (COP se lo pide a BTP). Otro horario se pide en
+  BTP (*Ir a BTP*). BTP es la fuente de verdad.
+- **El Centro no ve las entrevistas**: ni en agendas, ni en reportes, ni en exportaciones, ni en la bitácora.
+
+| Ruta | Quién | Respuesta |
+|---|---|---|
+| `PUT /integracion/btp/entrevistas/{id}` | BTP, encabezado `X-Clave-Integracion` | 204 (crea o actualiza; se guarda aunque el candidato aún no tenga cuenta) |
+| `DELETE /integracion/btp/entrevistas/{id}` | BTP, encabezado `X-Clave-Integracion` | 204 siempre |
+| `GET /entrevistas` | Paciente con sesión (el Centro recibe 403) | `{proximas, anteriores}` de su correo |
+| `POST /entrevistas/{id}/confirmar` | Paciente dueño (si no es suya, 404 sin llamar a BTP) | COP llama a `POST {BTP_URL_BASE}/integracion/cop/entrevistas/{id}/confirmar` con `X-Clave-Retorno` (espera hasta 70 s) |
+
+Respuesta de BTP al confirmar: **200** se guarda su estado · **404** se borra la copia de COP · **409** se guarda
+el estado actual que manda · 401, 503, sin red o tiempo agotado → no cambia nada y la app avisa (COP responde 502).
+
+Variables de entorno (Render → Environment; **nunca en GitHub**):
+
+| COP | BTP (la misma clave) | Para qué |
+|---|---|---|
+| `BTP_CLAVE_INTEGRACION` | `Cop__ClaveIntegracion` | BTP → COP (enviar y borrar entrevistas) |
+| `BTP_CLAVE_RETORNO` | `Cop__ClaveRetorno` | COP → BTP (confirmar asistencia). Distinta de la anterior |
+| `BTP_URL_BASE` | — | `https://btp-bolsa-trabajo-poligono.onrender.com` (ya viene en `render.yaml`) |
+
+Las dos claves las genera el equipo de BTP y las comparte por un medio privado. Si falta una, solo esa parte
+responde 503; el resto de COP sigue igual.
+
+Código: `rutas/EntrevistasRutas.kt`, `services/ClienteBtp.kt`, `data/EntrevistaBtpRepositorio.kt`
+(tabla `entrevistas_btp`), y en la app `EntrevistasScreen.kt` / `EntrevistasViewModel.kt`.
+Pruebas automáticas en `ApplicationTest.kt` (BTP simulado con `MockEngine`); casos manuales en
+`COP-Backend/PRUEBAS-INTEGRACION-BTP.md`.
+
+### Publicar el APK para BTP
+
+BTP descarga la app de `https://github.com/2530782/COP/releases/latest/download/COP.apk`, así que cada versión:
+
+1. Android Studio → **Build → Generate Signed App Bundle / APK → APK** (release).
+2. Renombra el archivo a **`COP.apk`** (exactamente así).
+3. GitHub → repositorio COP → **Releases → Draft a new release** → etiqueta `v1.5` → arrastra `COP.apk` →
+   **Publish release** (sin marcar *pre-release*, para que sea la *latest*).
+
 ## Pendiente o por decidir
 
 - **Push con Firebase (FCM)**: por ahora los avisos son notificaciones locales (la app revisa cada 30 s abierta y cada 15 min cerrada).

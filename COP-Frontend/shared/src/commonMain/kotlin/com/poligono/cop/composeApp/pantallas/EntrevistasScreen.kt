@@ -9,11 +9,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -25,27 +28,31 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.poligono.cop.composeApp.componentes.Aviso
 import com.poligono.cop.composeApp.componentes.BloqueFecha
 import com.poligono.cop.composeApp.componentes.Cargando
+import com.poligono.cop.composeApp.componentes.Iconos
 import com.poligono.cop.composeApp.componentes.MensajeVacio
 import com.poligono.cop.composeApp.componentes.PantallaSimple
 import com.poligono.cop.composeApp.componentes.TituloSeccion
 import com.poligono.cop.composeApp.tema.DoradoClaro
 import com.poligono.cop.composeApp.tema.DoradoOscuro
 import com.poligono.cop.domain.model.Entrevista
+import com.poligono.cop.domain.util.EnlacesExternos
 import com.poligono.cop.domain.util.FechasApp
 import com.poligono.cop.plataforma.abrirEnlace
+import com.poligono.cop.plataforma.ahoraMillis
 import com.poligono.cop.ui.EntrevistasViewModel
 import io.ktor.http.encodeURLParameter
 
 /**
  * Integración con BTP: entrevistas de trabajo que una empresa le agendó al candidato en la
- * Bolsa de Trabajo Polígono. Solo lectura: se confirman, cambian o cancelan en BTP.
- * El Centro no las administra ni las ve.
+ * Bolsa de Trabajo Polígono. BTP es la fuente de verdad: desde COP solo se puede confirmar la
+ * asistencia (COP se lo pide a BTP). Otro horario se pide en BTP. El Centro no las ve.
  */
 @Composable
 fun EntrevistasScreen(
@@ -53,40 +60,52 @@ fun EntrevistasScreen(
     vm: EntrevistasViewModel = viewModel { EntrevistasViewModel() }
 ) {
     val estado by vm.estado.collectAsState()
-    val hoy = FechasApp.hoy()
-    val proximas = estado.entrevistas.filter { it.fecha >= hoy }
-    val pasadas = estado.entrevistas.filter { it.fecha < hoy }
 
     PantallaSimple(titulo = "Entrevistas de trabajo", onRegresar = onRegresar) {
         Text(
-            text = "Las agenda la empresa en la Bolsa de Trabajo Polígono (BTP). Para confirmar tu " +
-                "asistencia o pedir otro horario, entra a BTP.",
+            text = "Las agenda la empresa en la Bolsa de Trabajo Polígono (BTP). Aquí puedes confirmar " +
+                "tu asistencia; para pedir otro horario o revisar tus postulaciones, entra a BTP.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        TextButton(onClick = { abrirEnlace(EnlacesExternos.BTP) }) {
+            Text("Ir a BTP")
+        }
 
+        estado.mensaje?.let { Aviso(it) }
         estado.error?.let { Aviso(it, esError = true) }
 
-        if (estado.cargando) {
+        val sinEntrevistas = estado.proximas.isEmpty() && estado.anteriores.isEmpty()
+
+        if (estado.cargando && sinEntrevistas) {
             Cargando("Buscando tus entrevistas…")
-        } else if (estado.entrevistas.isEmpty() && estado.error == null) {
+        } else if (sinEntrevistas && estado.error == null) {
             MensajeVacio(
-                "Aquí verás las entrevistas que una empresa te agende en la Bolsa de Trabajo Polígono, " +
-                    "si activaste la opción en tu perfil de BTP y usas el mismo correo en las dos."
+                "Aquí aparecen las entrevistas que una empresa te agende en BTP si activas en tu perfil " +
+                    "de BTP la opción \"Mostrar mis entrevistas en la app COP del Centro\". Tu cuenta de COP " +
+                    "debe tener el mismo correo que la de BTP."
             )
         }
 
-        if (proximas.isNotEmpty()) {
+        if (estado.proximas.isNotEmpty()) {
             TituloSeccion("Próximas")
-            for (entrevista in proximas) {
-                TarjetaEntrevista(entrevista)
+            for (entrevista in estado.proximas) {
+                TarjetaEntrevista(
+                    e = entrevista,
+                    confirmando = estado.confirmando == entrevista.id,
+                    onConfirmar = { vm.confirmar(entrevista) }
+                )
             }
         }
 
-        if (pasadas.isNotEmpty()) {
+        if (estado.anteriores.isNotEmpty()) {
             TituloSeccion("Anteriores")
-            for (entrevista in pasadas) {
-                TarjetaEntrevista(entrevista)
+            for (entrevista in estado.anteriores) {
+                TarjetaEntrevista(
+                    e = entrevista,
+                    confirmando = false,
+                    onConfirmar = {}
+                )
             }
         }
 
@@ -97,7 +116,13 @@ fun EntrevistasScreen(
 }
 
 @Composable
-private fun TarjetaEntrevista(e: Entrevista) {
+private fun TarjetaEntrevista(
+    e: Entrevista,
+    confirmando: Boolean,
+    onConfirmar: () -> Unit
+) {
+    val yaPaso = FechasApp.millisDe(e.fecha, e.hora) < ahoraMillis()
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
@@ -113,7 +138,7 @@ private fun TarjetaEntrevista(e: Entrevista) {
                 Column(modifier = Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            text = e.puesto,
+                            text = e.empresa,
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.weight(1f)
@@ -122,22 +147,40 @@ private fun TarjetaEntrevista(e: Entrevista) {
                         EtiquetaEstadoEntrevista(e.estado)
                     }
                     Text(
-                        text = e.empresa,
+                        text = e.puesto,
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "${e.hora} h · ${e.duracionMinutos} min · ${e.modalidad}",
+                        text = FechasApp.larga(e.fecha),
                         style = MaterialTheme.typography.bodyMedium
                     )
-                    if (e.lugar.isNotBlank()) {
-                        Text(
-                            text = e.lugar,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+                    Text(
+                        text = "${e.hora} h · ${e.duracionMinutos} min",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
                 }
+            }
+
+            // Modalidad con su ícono, y lugar o enlace
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = iconoModalidad(e.modalidad),
+                    contentDescription = null,
+                    tint = DoradoOscuro,
+                    modifier = Modifier.size(20.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = when {
+                        e.modalidad == "Presencial" && e.lugar.isNotBlank() -> "Presencial · ${e.lugar}"
+                        e.modalidad == "Telefónica" -> "Telefónica · La empresa te llamará"
+                        else -> e.modalidad
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.weight(1f)
+                )
             }
 
             if (e.notas.isNotBlank()) {
@@ -154,10 +197,37 @@ private fun TarjetaEntrevista(e: Entrevista) {
                 )
             }
 
-            // Acciones: solo abren enlaces; COP no cambia nada de la entrevista
-            if (e.activa) {
-                Spacer(Modifier.height(10.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Spacer(Modifier.height(10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // Confirmar: solo Programada o Cambio solicitado, y si todavía no pasa
+                if (e.confirmable && !yaPaso) {
+                    Button(
+                        onClick = onConfirmar,
+                        enabled = !confirmando,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        if (confirmando) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                strokeWidth = 2.dp
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text("Confirmando…")
+                        } else {
+                            Text("Confirmar asistencia")
+                        }
+                    }
+                    if (confirmando) {
+                        Text(
+                            text = "Puede tardar hasta un minuto mientras BTP responde.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+
+                if (e.activa && !yaPaso) {
                     if (e.modalidad == "Presencial" && e.lugar.isNotBlank()) {
                         OutlinedButton(
                             onClick = {
@@ -173,20 +243,29 @@ private fun TarjetaEntrevista(e: Entrevista) {
                             onClick = { abrirEnlace(e.enlace) },
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Unirme a la entrevista")
+                            Text("Unirse a la reunión")
                         }
                     }
-                    if (e.urlBtp.isNotBlank()) {
-                        Button(
-                            onClick = { abrirEnlace(e.urlBtp) },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text("Confirmar o pedir cambio en BTP")
-                        }
+                }
+
+                if (e.urlBtp.isNotBlank()) {
+                    TextButton(
+                        onClick = { abrirEnlace(e.urlBtp) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Ver en BTP")
                     }
                 }
             }
         }
+    }
+}
+
+private fun iconoModalidad(modalidad: String): ImageVector {
+    return when (modalidad) {
+        "En línea" -> Iconos.Video
+        "Telefónica" -> Iconos.Telefono
+        else -> Iconos.Ubicacion
     }
 }
 

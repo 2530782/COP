@@ -4,7 +4,9 @@ import com.poligono.cop.data.dto.ActualizarCorreoRequest
 import com.poligono.cop.data.dto.CambiarContrasenaRequest
 import com.poligono.cop.data.dto.CambioEstadoRequest
 import com.poligono.cop.data.dto.ContrasenaTemporalResponse
+import com.poligono.cop.data.dto.ConfirmacionEntrevistaDto
 import com.poligono.cop.data.dto.EntrevistaDto
+import com.poligono.cop.data.dto.EntrevistasDto
 import com.poligono.cop.data.dto.PacienteDto
 import com.poligono.cop.data.dto.CitaDto
 import com.poligono.cop.data.dto.CitaManualRequest
@@ -40,6 +42,7 @@ import com.poligono.cop.domain.model.Configuracion
 import com.poligono.cop.domain.model.FechaDisponible
 import com.poligono.cop.domain.model.Horario
 import com.poligono.cop.domain.model.Entrevista
+import com.poligono.cop.domain.model.MisEntrevistas
 import com.poligono.cop.domain.model.Notificacion
 import com.poligono.cop.domain.model.Paciente
 import com.poligono.cop.domain.model.Poligono
@@ -137,27 +140,37 @@ class CopRepositoryImpl(private val api: CopApi) : CopRepository {
 
     // ---------- Entrevistas de trabajo (vienen de BTP) ----------
 
-    override suspend fun obtenerEntrevistas(): Result<List<Entrevista>> =
+    override suspend fun obtenerEntrevistas(): Result<MisEntrevistas> =
         peticionSegura {
-            val lista: List<EntrevistaDto> = leer { api.entrevistas() }
+            val dto: EntrevistasDto = leer { api.entrevistas() }
 
-            lista.map { e ->
-                Entrevista(
-                    id = e.id,
-                    empresa = e.empresa,
-                    puesto = e.puesto,
-                    fecha = e.fecha,
-                    hora = e.hora,
-                    duracionMinutos = e.duracionMinutos,
-                    modalidad = e.modalidad,
-                    lugar = e.lugar,
-                    enlace = e.enlace,
-                    notas = e.notas,
-                    estado = e.estado,
-                    urlBtp = e.urlBtp
-                )
-            }
+            MisEntrevistas(
+                proximas = dto.proximas.map { it.aEntrevista() },
+                anteriores = dto.anteriores.map { it.aEntrevista() }
+            )
         }
+
+    override suspend fun confirmarEntrevista(id: Int): Result<String> =
+        peticionSegura {
+            val respuesta: ConfirmacionEntrevistaDto = leer { api.confirmarEntrevista(id) }
+            respuesta.mensaje
+        }
+
+    private fun EntrevistaDto.aEntrevista(): Entrevista =
+        Entrevista(
+            id = id,
+            empresa = empresa,
+            puesto = puesto,
+            fecha = fecha,
+            hora = hora,
+            duracionMinutos = duracionMinutos,
+            modalidad = modalidad,
+            lugar = lugar,
+            enlace = enlace,
+            notas = notas,
+            estado = estado,
+            urlBtp = urlBtp
+        )
 
     // ---------- Pacientes (administrador y personal) ----------
 

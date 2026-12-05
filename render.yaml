@@ -34,9 +34,14 @@ services:
         sync: false
       - key: CORREO_REMITENTE
         sync: false
-      # Integración con BTP: la misma clave se pone en BTP (Cop__ClaveIntegracion)
-      - key: CLAVE_INTEGRACION_BTP
+      # Integración con BTP (las claves las genera el equipo de BTP; iguales en BTP:
+      # Cop__ClaveIntegracion y Cop__ClaveRetorno). Nunca se escriben aquí.
+      - key: BTP_CLAVE_INTEGRACION
         sync: false
+      - key: BTP_CLAVE_RETORNO
+        sync: false
+      - key: BTP_URL_BASE
+        value: https://btp-bolsa-trabajo-poligono.onrender.com
 
 databases:
   - name: cop-db
